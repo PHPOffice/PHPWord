@@ -47,8 +47,9 @@ class Indentation extends AbstractStyle
         $firstLineChars = $style->getFirstLineChars();
         $xmlWriter->writeAttributeIf(0 !== $firstLineChars, 'w:firstLineChars', $this->convertTwip($firstLineChars));
 
+        // w:firstLine is ignored when w:hanging is set, so a hanging indentation of 0 is left out
         $hanging = $style->getHanging();
-        $xmlWriter->writeAttributeIf(null !== $hanging, 'w:hanging', $this->convertTwip($hanging));
+        $xmlWriter->writeAttributeIf(null !== $hanging && 0.0 !== $hanging, 'w:hanging', $this->convertTwip($hanging));
 
         $xmlWriter->endElement();
     }
