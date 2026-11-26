@@ -24,6 +24,7 @@ use DOMXPath;
 use Exception;
 use PhpOffice\PhpWord\ComplexType\RubyProperties;
 use PhpOffice\PhpWord\Element\AbstractContainer;
+use PhpOffice\PhpWord\Element\ListItemRun;
 use PhpOffice\PhpWord\Element\Row;
 use PhpOffice\PhpWord\Element\Table;
 use PhpOffice\PhpWord\Element\TextRun;
@@ -419,6 +420,12 @@ class Html
     protected static function parseTable($node, $element, &$styles)
     {
         $elementStyles = self::parseInlineStyle($node, $styles['table']);
+
+        // a list item is a paragraph, which cannot hold a table: the table goes after it
+        $parent = $element instanceof ListItemRun ? $element->getParent() : null;
+        if ($parent instanceof AbstractContainer) {
+            $element = $parent;
+        }
 
         $newElement = $element->addTable($elementStyles);
 
