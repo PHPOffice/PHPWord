@@ -69,6 +69,14 @@ class Font extends AbstractStyle
 
         $xmlWriter->startElement('w:rPr');
 
+        $numForm = $style->getNumForm();
+        $numSpacing = $style->getNumSpacing();
+        if ($numForm !== null || $numSpacing !== null) {
+            $xmlWriter->writeAttribute('xmlns:w14', 'http://schemas.microsoft.com/office/word/2010/wordml');
+            $xmlWriter->writeAttribute('xmlns:mc', 'http://schemas.openxmlformats.org/markup-compatibility/2006');
+            $xmlWriter->writeAttribute('mc:Ignorable', 'w14');
+        }
+
         // Style name
         if ($this->isInline === true) {
             $styleName = $style->getStyleName();
@@ -161,6 +169,8 @@ class Font extends AbstractStyle
 
         // Position
         $xmlWriter->writeElementIf($style->getPosition() !== null, 'w:position', 'w:val', $style->getPosition());
+        $xmlWriter->writeElementIf($numForm !== null, 'w14:numForm', 'w14:val', $numForm);
+        $xmlWriter->writeElementIf($numSpacing !== null, 'w14:numSpacing', 'w14:val', $numSpacing);
 
         $xmlWriter->endElement();
     }

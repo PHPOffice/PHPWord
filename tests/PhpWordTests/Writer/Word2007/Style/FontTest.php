@@ -159,6 +159,31 @@ class FontTest extends \PHPUnit\Framework\TestCase
         self::assertEquals(-20, $doc->getElementAttribute($path, 'w:val'));
     }
 
+    public function testNumeralStyles(): void
+    {
+        $phpWord = new PhpWord();
+        $phpWord->addFontStyle('TabularNumbers', ['numSpacing' => 'tabular']);
+        $section = $phpWord->addSection();
+        $section->addText('123', ['numForm' => 'oldStyle', 'numSpacing' => 'proportional']);
+        $section->addText('456', 'TabularNumbers');
+        $section->addText('789', ['bold' => true]);
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+
+        $word2010 = 'http://schemas.microsoft.com/office/word/2010/wordml';
+        $compatibility = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+        $inline = $doc->getElement('/w:document/w:body/w:p[1]/w:r/w:rPr');
+        $named = $doc->getElement('/w:styles/w:style[w:name/@w:val="TabularNumbers"]/w:rPr', 'word/styles.xml');
+        $ordinary = $doc->getElement('/w:document/w:body/w:p[3]/w:r/w:rPr');
+
+        self::assertSame('w14', $inline->getAttributeNS($compatibility, 'Ignorable'));
+        self::assertSame('oldStyle', $inline->getElementsByTagNameNS($word2010, 'numForm')->item(0)->getAttributeNS($word2010, 'val'));
+        self::assertSame('proportional', $inline->getElementsByTagNameNS($word2010, 'numSpacing')->item(0)->getAttributeNS($word2010, 'val'));
+        self::assertSame('w14', $named->getAttributeNS($compatibility, 'Ignorable'));
+        self::assertSame('tabular', $named->getElementsByTagNameNS($word2010, 'numSpacing')->item(0)->getAttributeNS($word2010, 'val'));
+        self::assertSame(0, $named->getElementsByTagNameNS($word2010, 'numForm')->length);
+        self::assertFalse($ordinary->hasAttributeNS($compatibility, 'Ignorable'));
+    }
+
     public static function testRgb(): void
     {
         $phpWord = new PhpWord();
