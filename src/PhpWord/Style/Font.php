@@ -271,6 +271,12 @@ class Font extends AbstractStyle
      */
     private $position;
 
+    /** @var null|string */
+    private $numForm;
+
+    /** @var null|string */
+    private $numSpacing;
+
     /**
      * Preservation of white space in html.
      *
@@ -732,6 +738,30 @@ class Font extends AbstractStyle
     public function setSpacing($value = null)
     {
         $this->spacing = $this->setNumericVal($value, null);
+
+        return $this;
+    }
+
+    public function getNumForm(): ?string
+    {
+        return $this->numForm;
+    }
+
+    public function setNumForm(?string $value = null): self
+    {
+        $this->numForm = $this->setEnumVal($value, ['default', 'lining', 'oldStyle']);
+
+        return $this;
+    }
+
+    public function getNumSpacing(): ?string
+    {
+        return $this->numSpacing;
+    }
+
+    public function setNumSpacing(?string $value = null): self
+    {
+        $this->numSpacing = $this->setEnumVal($value, ['default', 'proportional', 'tabular']);
 
         return $this;
     }

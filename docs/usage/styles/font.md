@@ -12,6 +12,8 @@ Available Font style options:
 - ``hint``. Font content type, *default*, *eastAsia*, or *cs*.
 - ``italic``. Italic, *true* or *false*.
 - ``name``. Font name, e.g. *Arial*.
+- ``numForm``. Numeral form in Word2007 output, *default*, *lining*, or *oldStyle*.
+- ``numSpacing``. Numeral spacing in Word2007 output, *default*, *proportional*, or *tabular*.
 - ``rtl``. Right to Left language, *true* or *false*.
 - ``size``. Font size, e.g. *20*, *22*.
 - ``smallCaps``. Small caps, *true* or *false*.
