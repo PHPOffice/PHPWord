@@ -32,18 +32,13 @@ class AbstractPartTest extends \PHPUnit\Framework\TestCase
      */
     public function testSetGetParentWriter(): void
     {
-        // @phpstan-ignore-next-line
-        if (method_exists($this, 'getMockForAbstractClass')) {
-            $stub = $this->getMockForAbstractClass(Word2007\Part\AbstractPart::class);
-        } else {
-            /** @var Word2007\Part\AbstractPart $stub */
-            $stub = new class() extends Word2007\Part\AbstractPart {
-                public function write(): string
-                {
-                    return '';
-                }
-            };
-        }
+        /** @var Word2007\Part\AbstractPart $stub */
+        $stub = new class() extends Word2007\Part\AbstractPart {
+            public function write(): string
+            {
+                return '';
+            }
+        };
         $stub->setParentWriter(new Word2007());
         self::assertEquals(new Word2007(), $stub->getParentWriter());
     }
@@ -55,18 +50,13 @@ class AbstractPartTest extends \PHPUnit\Framework\TestCase
     {
         $this->expectException(Exception::class);
         $this->expectExceptionMessage('No parent WriterInterface assigned.');
-        // @phpstan-ignore-next-line
-        if (method_exists($this, 'getMockForAbstractClass')) {
-            $stub = $this->getMockForAbstractClass(Word2007\Part\AbstractPart::class);
-        } else {
-            /** @var Word2007\Part\AbstractPart $stub */
-            $stub = new class() extends Word2007\Part\AbstractPart {
-                public function write(): string
-                {
-                    return '';
-                }
-            };
-        }
+        /** @var Word2007\Part\AbstractPart $stub */
+        $stub = new class() extends Word2007\Part\AbstractPart {
+            public function write(): string
+            {
+                return '';
+            }
+        };
         $stub->getParentWriter();
     }
 }
