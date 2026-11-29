@@ -46,7 +46,14 @@ class Field extends Text
         }
     }
 
-    private function writeDefault(ElementField $element): void
+    private function writeAuthor(ElementField $element): void
+    {
+        $phpWord = $element->getPhpWord();
+        $creator = $phpWord ? $phpWord->getDocInfo()->getCreator() : '';
+        $this->writeDefault($element, (string) $creator);
+    }
+
+    private function writeDefault(ElementField $element, string $defaultText = '1'): void
     {
         $xmlWriter = $this->getXmlWriter();
         $this->startElementP();
@@ -107,7 +114,7 @@ class Field extends Text
         $xmlWriter->startElement('w:noProof');
         $xmlWriter->endElement(); // w:noProof
         $xmlWriter->endElement(); // w:rPr
-        $xmlWriter->writeElement('w:t', $element->getText() != null && is_string($element->getText()) ? $element->getText() : '1');
+        $xmlWriter->writeElement('w:t', $element->getText() != null && is_string($element->getText()) ? $element->getText() : $defaultText);
         $xmlWriter->endElement(); // w:r
 
         $xmlWriter->startElement('w:r');

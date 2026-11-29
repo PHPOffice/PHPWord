@@ -9,6 +9,7 @@ Currently the following fields are supported:
 - INDEX
 - FILENAME
 - REF
+- AUTHOR (Word2007)
 
 ``` php
 <?php
@@ -20,6 +21,9 @@ $section->addField($fieldType, [$properties], [$options], [$fieldText], [$fontSt
 
 See ``\PhpOffice\PhpWord\Element\Field`` for list of properties and options available for each field type.
 Options which are not specifically defined can be added. Those must start with a ``\``.
+
+Use `$header->addField('AUTHOR')` to display the document author in a Word header.
+Word resolves the field from the document properties when it updates fields.
 
 ## ODText support
 
