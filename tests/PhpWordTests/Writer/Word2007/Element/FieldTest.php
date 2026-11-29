@@ -35,6 +35,22 @@ class FieldTest extends TestCase
         TestHelperDOCX::clear();
     }
 
+    public function testWriteAuthorFieldInHeader(): void
+    {
+        $phpWord = new PhpWord();
+        $phpWord->getDocInfo()->setCreator('A & B');
+        $phpWord->addSection()->addHeader()->addField('AUTHOR');
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        $instruction = $doc->getElement('/w:hdr/w:p/w:r/w:instrText', 'word/header1.xml');
+        self::assertNotNull($instruction);
+        self::assertSame(' AUTHOR ', $instruction->textContent);
+
+        $result = $doc->getElement('/w:hdr/w:p/w:r/w:t', 'word/header1.xml');
+        self::assertNotNull($result);
+        self::assertSame('A & B', $result->textContent);
+    }
+
     /**
      * Test Field write.
      */

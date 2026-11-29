@@ -92,6 +92,10 @@ class Field extends AbstractElement
             ],
             'options' => ['Path', 'PreserveFormat'],
         ],
+        'AUTHOR' => [
+            'properties' => [],
+            'options' => [],
+        ],
         'REF' => [
             'properties' => ['name' => ''],
             'options' => ['f', 'h', 'n', 'p', 'r', 't', 'w'],
