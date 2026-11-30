@@ -68,4 +68,27 @@ class IndentationTest extends \PHPUnit\Framework\TestCase
         self::assertTrue($doc->hasElementAttribute($path, 'w:firstLineChars'));
         self::assertSame('1440', $doc->getElementAttribute($path, 'w:firstLineChars'));
     }
+
+    public function testFirstLine(): void
+    {
+        $word = new PhpWord();
+        $section = $word->addSection();
+        $section->addText('AA', null, ['indentation' => ['firstLine' => 400]]);
+        $doc = TestHelperDOCX::getDocument($word, 'Word2007');
+
+        $path = '/w:document/w:body/w:p[1]/w:pPr/w:ind';
+        self::assertSame('400', $doc->getElementAttribute($path, 'w:firstLine'));
+        self::assertFalse($doc->hasElementAttribute($path, 'w:hanging'));
+    }
+
+    public function testHanging(): void
+    {
+        $word = new PhpWord();
+        $section = $word->addSection();
+        $section->addText('AA', null, ['indentation' => ['left' => 720, 'hanging' => 360]]);
+        $doc = TestHelperDOCX::getDocument($word, 'Word2007');
+
+        $path = '/w:document/w:body/w:p[1]/w:pPr/w:ind';
+        self::assertSame('360', $doc->getElementAttribute($path, 'w:hanging'));
+    }
 }
