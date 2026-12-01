@@ -158,9 +158,9 @@ jobs:
           - '8.5'
           - '8.6'
 
-        include:
-          - php-version: 'nightly'
-            experimental: true
+        #include:
+        #  - php-version: 'nightly'
+        #    experimental: true
 
     name: PHPWin ${{ matrix.php-version }}
 
