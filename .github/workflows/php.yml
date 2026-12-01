@@ -158,9 +158,9 @@ jobs:
           - '8.5'
           - '8.6'
 
-        #include:
-        #  - php-version: 'nightly'
-        #    experimental: true
+        include:
+          - php-version: 'nightly'
+            experimental: true
 
     name: PHPWin ${{ matrix.php-version }}
 
@@ -169,7 +169,7 @@ jobs:
         uses: actions/checkout@v7
 
       -   name: Composer Config nightly
-          if: matrix.php == 'nightly'
+          if: matrix.php-version == 'nightly'
           run: composer config platform.php 8.5.99
 
       - name: Setup PHP, with composer and extensions
