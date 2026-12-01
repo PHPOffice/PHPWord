@@ -62,15 +62,6 @@ class MPDF extends AbstractRenderer implements WriterInterface
         $orientation = strtoupper('portrait');
 
         //  Create PDF
-        $restoreHandler = false;
-        if (PHP_VERSION_ID >= self::$temporaryVersionCheck) {
-            // @codeCoverageIgnoreStart
-            /** @var callable */
-            $callable = [$this, 'specialErrorHandler'];
-            set_error_handler($callable);
-            $restoreHandler = true;
-            // @codeCoverageIgnoreEnd
-        }
         $pdf = $this->createExternalWriterInstance();
         $pdf->_setPageSize($paperSize, $orientation);
         $pdf->addPage($orientation);
@@ -121,28 +112,6 @@ class MPDF extends AbstractRenderer implements WriterInterface
         //  Write to file
         fwrite($fileHandle, $pdf->output($filename, 'S'));
 
-        if ($restoreHandler) {
-            restore_error_handler(); // @codeCoverageIgnore
-        }
         parent::restoreStateAfterSave($fileHandle);
-    }
-
-    /** @var int */
-    protected static $temporaryVersionCheck = 80600;
-
-    /**
-     * Temporary handler for Php8.6 mb_regex_encoding deprecation.
-     *
-     * @codeCoverageIgnore
-     */
-    public function specialErrorHandler(int $errno, string $errstr, string $filename, int $lineno): bool
-    {
-        if ($errno === E_DEPRECATED) {
-            if (preg_match('/Function mb_\w+[(][)] is deprecated since 8[.]6/', $errstr) === 1) {
-                return true;
-            }
-        }
-
-        return false; // continue error handling
     }
 }
