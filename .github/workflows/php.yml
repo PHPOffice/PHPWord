@@ -168,6 +168,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      -   name: Composer Config nightly
+          if: matrix.php == 'nightly'
+          run: composer config platform.php 8.5.99
+
       - name: Setup PHP, with composer and extensions
         uses: shivammathur/setup-php@v2
         with:
