@@ -943,6 +943,21 @@ HTML;
     }
 
     /**
+     * Tests parsing of a table in a li.
+     */
+    public function testParseTableInListItem(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        Html::addHtml($section, '<ul><li>item 1<table><tr><td>cell</td></tr></table></li><li>item 2</li></ul>');
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        self::assertEquals('item 1', $doc->getElement('/w:document/w:body/*[1]/w:r/w:t')->nodeValue);
+        self::assertEquals('cell', $doc->getElement('/w:document/w:body/*[2]/w:tr/w:tc/w:p/w:r/w:t')->nodeValue);
+        self::assertEquals('item 2', $doc->getElement('/w:document/w:body/*[3]/w:r/w:t')->nodeValue);
+    }
+
+    /**
      * Tests parsing of br.
      */
     public function testParseLineBreak(): void
