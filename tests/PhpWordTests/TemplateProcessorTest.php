@@ -1028,7 +1028,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
 
         return $templateProcessor;
     }
-    
+
     public function testSetSvgImage(): void
     {
         $image0 = __DIR__ . '/_files/images/phpword.svg';
