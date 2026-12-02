@@ -228,7 +228,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
             $templateProcessor->getVariables()
         );
 
-        $docName = 'delete-row-test-result.docx';
+        $docName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'delete-row-test-result.docx';
         $templateProcessor->deleteRow('deleteMe');
         self::assertEquals(
             [],
@@ -254,7 +254,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
             $templateProcessor->getVariables()
         );
 
-        $docName = 'clone-test-result.docx';
+        $docName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'clone-test-result.docx';
         $templateProcessor->setValue('tableHeader', 'ééé');
         $templateProcessor->cloneRow('userId', 1);
         $templateProcessor->setValue('userId#1', 'Test');
@@ -281,7 +281,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
             $templateProcessor->getVariables()
         );
 
-        $docName = 'clone-test-result.docx';
+        $docName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'clone-test-result.docx';
         $templateProcessor->setValue('tableHeader', 'ééé');
         $templateProcessor->cloneRow('userId', 1);
         $templateProcessor->setValue('userId#1', 'Test');
@@ -436,7 +436,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         $macroValues = ['Header Value', 'Document text.', 'Footer Value'];
         $templateProcessor->setValue($macroNames, $macroValues);
 
-        $docName = 'header-footer-test-result.docx';
+        $docName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'header-footer-test-result.docx';
         $templateProcessor->saveAs($docName);
         $docFound = file_exists($docName);
         unlink($docName);
@@ -459,7 +459,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         $macroValues = ['Header Value', 'Document text.', 'Footer Value'];
         $templateProcessor->setValue($macroNames, $macroValues);
 
-        $docName = 'header-footer-test-result.docx';
+        $docName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'header-footer-test-result.docx';
         $templateProcessor->saveAs($docName);
         $docFound = file_exists($docName);
         unlink($docName);
@@ -870,7 +870,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         ];
         $templateProcessor->setImageValue(array_keys($variablesReplace), $variablesReplace);
 
-        $docName = 'header-footer-images-test-result.docx';
+        $docName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'header-footer-images-test-result.docx';
         $templateProcessor->saveAs($docName);
 
         self::assertFileExists($docName, "Generated file '{$docName}' not found!");
@@ -903,7 +903,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         unlink($docName);
 
         // dynamic generated doc
-        $testFileName = 'images-test-sample.docx';
+        $testFileName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'images-test-sample.docx';
         $phpWord = new PhpWord();
         $section = $phpWord->addSection();
         $section->addText('${Test:width=100:ratio=true}');
@@ -911,7 +911,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         $objWriter->save($testFileName);
         self::assertFileExists($testFileName, "Generated file '{$testFileName}' not found!");
 
-        $resultFileName = 'images-test-result.docx';
+        $resultFileName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'images-test-result.docx';
         $templateProcessor = new TemplateProcessor($testFileName);
         unlink($testFileName);
         $templateProcessor->setImageValue('Test', $imagePath);
@@ -932,6 +932,93 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * @covers ::setImageValue
+     */
+    public function testSetImageValueMetafile(): void
+    {
+        $testFileName = 'images-metafile-test-sample.docx';
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $section->addText('${WMF}');
+        $section->addText('${EMF}');
+        $objWriter = IOFactory::createWriter($phpWord, 'Word2007');
+        $objWriter->save($testFileName);
+
+        $resultFileName = 'images-metafile-test-result.docx';
+        $templateProcessor = new TemplateProcessor($testFileName);
+        unlink($testFileName);
+        $templateProcessor->setImageValue('WMF', __DIR__ . '/_files/images/fish.wmf');
+        $templateProcessor->setImageValue('EMF', __DIR__ . '/_files/images/inkscape_shapes_emfplus.emf');
+        $templateProcessor->saveAs($resultFileName);
+
+        $resultZip = new ZipArchive();
+        $resultZip->open($resultFileName);
+        $contentTypesXml = (string) $resultZip->getFromName('[Content_Types].xml');
+        $relationsXml = (string) $resultZip->getFromName('word/_rels/document.xml.rels');
+        $mainPartXml = (string) $resultZip->getFromName('word/document.xml');
+        // The relation ids depend on the template : the images are found by their extension
+        $images = [];
+        for ($index = 0; $index < $resultZip->numFiles; ++$index) {
+            $name = (string) $resultZip->getNameIndex($index);
+            if (preg_match('#^word/media/(image_rId\d+_document\.(wmf|emf))$#', $name, $matches)) {
+                $images[$matches[2]] = [$matches[1], (string) $resultZip->getFromName($name)];
+            }
+        }
+        $resultZip->close();
+        unlink($resultFileName);
+
+        self::assertArrayHasKey('wmf', $images);
+        self::assertArrayHasKey('emf', $images);
+        self::assertStringEqualsFile(__DIR__ . '/_files/images/fish.wmf', $images['wmf'][1]);
+        self::assertStringEqualsFile(__DIR__ . '/_files/images/inkscape_shapes_emfplus.emf', $images['emf'][1]);
+        self::assertStringContainsString('<Override PartName="/word/media/' . $images['wmf'][0] . '" ContentType="image/x-wmf"/>', $contentTypesXml);
+        self::assertStringContainsString('<Override PartName="/word/media/' . $images['emf'][0] . '" ContentType="image/x-emf"/>', $contentTypesXml);
+        self::assertStringContainsString('media/' . $images['wmf'][0], $relationsXml);
+        self::assertStringContainsString('media/' . $images['emf'][0], $relationsXml);
+        self::assertStringNotContainsString('${WMF}', $mainPartXml);
+        self::assertStringNotContainsString('${EMF}', $mainPartXml);
+    }
+
+    /**
+     * @covers ::setImageValue
+     */
+    public function testSetImageValueInvalidImage(): void
+    {
+        $templateProcessor = $this->getImageTemplateProcessor();
+
+        $this->expectException(\PhpOffice\PhpWord\Exception\Exception::class);
+        $this->expectExceptionMessage('Invalid image: ' . __FILE__);
+        $templateProcessor->setImageValue('Image', __FILE__);
+    }
+
+    /**
+     * @covers ::setImageValue
+     */
+    public function testSetImageValueUnsupportedImage(): void
+    {
+        $templateProcessor = $this->getImageTemplateProcessor();
+
+        $this->expectException(\PhpOffice\PhpWord\Exception\Exception::class);
+        $this->expectExceptionMessage('Unsupported image type image/tiff');
+        $templateProcessor->setImageValue('Image', __DIR__ . '/_files/images/angela_merkel.tif');
+    }
+
+    /**
+     * Template processor of a document containing the variable ${Image}.
+     */
+    private function getImageTemplateProcessor(): TemplateProcessor
+    {
+        $phpWord = new PhpWord();
+        $phpWord->addSection()->addText('${Image}');
+        $testFileName = (string) tempnam(Settings::getTempDir(), 'PHPWordTemplate');
+        IOFactory::createWriter($phpWord, 'Word2007')->save($testFileName);
+        $templateProcessor = new TemplateProcessor($testFileName);
+        unlink($testFileName);
+
+        return $templateProcessor;
+    }
+
+    /**
      * @covers ::cloneBlock
      * @covers ::deleteBlock
      * @covers ::saveAs
@@ -945,7 +1032,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
             $templateProcessor->getVariables()
         );
 
-        $docName = 'clone-delete-block-result.docx';
+        $docName = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'clone-delete-block-result.docx';
         $templateProcessor->cloneBlock('CLONEME', 3);
         $templateProcessor->deleteBlock('DELETEME');
         $templateProcessor->setValue('blockVariable#3', 'Test');
@@ -975,7 +1062,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
                    ${a_field_that_is_present_three_times}
         ');
         $objWriter = IOFactory::createWriter($phpWord);
-        $templatePath = 'test.docx';
+        $templatePath = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'test.docx';
         $objWriter->save($templatePath);
 
         $templateProcessor = $this->getTemplateProcessor($templatePath);
@@ -1012,7 +1099,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
                    {{a_field_that_is_present_three_times}}
         ');
         $objWriter = IOFactory::createWriter($phpWord);
-        $templatePath = 'test.docx';
+        $templatePath = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'test.docx';
         $objWriter->save($templatePath);
 
         $templateProcessor = $this->getTemplateProcessor($templatePath);
@@ -1049,7 +1136,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         }
 
         $objWriter = IOFactory::createWriter($phpWord);
-        $templatePath = 'test.docx';
+        $templatePath = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'test.docx';
         $objWriter->save($templatePath);
 
         // replace placeholders and save the file
@@ -1102,7 +1189,7 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         }
 
         $objWriter = IOFactory::createWriter($phpWord);
-        $templatePath = 'test.docx';
+        $templatePath = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'test.docx';
         $objWriter->save($templatePath);
 
         // replace placeholders and save the file

@@ -18,10 +18,12 @@
 
 namespace PhpOffice\PhpWord\Writer\ODText\Part;
 
+use PhpOffice\PhpWord\Element\Footer;
 use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\Shared\Converter;
 use PhpOffice\PhpWord\Shared\XMLWriter;
 use PhpOffice\PhpWord\Style;
+use PhpOffice\PhpWord\Writer\ODText\Style\Font as FontStyleWriter;
 
 /**
  * ODText styles part writer: styles.xml.
@@ -83,30 +85,38 @@ class Styles extends AbstractPart
         $xmlWriter->endElement(); // style:paragraph-properties
 
         $language = $this->getParentWriter()->getPhpWord()->getSettings()->getThemeFontLang();
-        $latinLang = $language != null && is_string($language->getLatin()) ? explode('-', $language->getLatin()) : ['fr', 'FR'];
-        $asianLang = $language != null && is_string($language->getEastAsia()) ? explode('-', $language->getEastAsia()) : ['zh', 'CN'];
-        $complexLang = $language != null && is_string($language->getBidirectional()) ? explode('-', $language->getBidirectional()) : ['hi', 'IN'];
-        if ($this->getParentWriter()->getPhpWord()->getSettings()->hasHideGrammaticalErrors()) {
-            $latinLang = $asianLang = $complexLang = ['zxx', 'none'];
-        }
+        $hideErrors = $this->getParentWriter()->getPhpWord()->getSettings()->hasHideGrammaticalErrors();
 
         // Font
         $xmlWriter->startElement('style:text-properties');
         $xmlWriter->writeAttribute('style:use-window-font-color', 'false');
         $xmlWriter->writeAttribute('style:font-name', Settings::getDefaultFontName());
         $xmlWriter->writeAttribute('fo:font-size', Settings::getDefaultFontSize() . 'pt');
-        $xmlWriter->writeAttribute('fo:language', $latinLang[0]);
-        $xmlWriter->writeAttribute('fo:country', $latinLang[1]);
+        if ($hideErrors) {
+            $xmlWriter->writeAttribute('fo:language', 'zxx');
+            $xmlWriter->writeAttribute('fo:country', 'none');
+        } else {
+            // The same default language as the Word2007 writer
+            FontStyleWriter::writeLanguage($xmlWriter, $language !== null && $language->getLatin() !== null ? $language->getLatin() : Style\Language::EN_US);
+        }
         $xmlWriter->writeAttribute('fo:color', '#' . Settings::getDefaultFontColor());
         $xmlWriter->writeAttribute('style:letter-kerning', 'true');
         $xmlWriter->writeAttribute('style:font-name-asian', Settings::getDefaultFontName() . '2');
         $xmlWriter->writeAttribute('style:font-size-asian', Settings::getDefaultFontSize() . 'pt');
-        $xmlWriter->writeAttribute('style:language-asian', $asianLang[0]);
-        $xmlWriter->writeAttribute('style:country-asian', $asianLang[1]);
+        if ($hideErrors) {
+            $xmlWriter->writeAttribute('style:language-asian', 'zxx');
+            $xmlWriter->writeAttribute('style:country-asian', 'none');
+        } elseif ($language !== null) {
+            FontStyleWriter::writeLanguage($xmlWriter, $language->getEastAsia(), 'asian');
+        }
         $xmlWriter->writeAttribute('style:font-name-complex', Settings::getDefaultFontName() . '2');
         $xmlWriter->writeAttribute('style:font-size-complex', Settings::getDefaultFontSize() . 'pt');
-        $xmlWriter->writeAttribute('style:language-complex', $complexLang[0]);
-        $xmlWriter->writeAttribute('style:country-complex', $complexLang[1]);
+        if ($hideErrors) {
+            $xmlWriter->writeAttribute('style:language-complex', 'zxx');
+            $xmlWriter->writeAttribute('style:country-complex', 'none');
+        } elseif ($language !== null) {
+            FontStyleWriter::writeLanguage($xmlWriter, $language->getBidirectional(), 'complex');
+        }
         $xmlWriter->writeAttribute('fo:hyphenate', 'false');
         $xmlWriter->writeAttribute('fo:hyphenation-remain-char-count', '2');
         $xmlWriter->writeAttribute('fo:hyphenation-push-char-count', '2');
@@ -261,39 +271,38 @@ class Styles extends AbstractPart
             $xmlWriter->startElement('style:master-page');
             $xmlWriter->writeAttribute('style:name', "Standard$iplus1");
             $xmlWriter->writeAttribute('style:page-layout-name', "Mpm$iplus1");
-            // Multiple headers and footers probably not supported,
-            //   and, even if they are, I'm not sure how,
-            //   so quit after generating one.
             foreach ($sections[$i]->getHeaders() as $hdr) {
-                $xmlWriter->startElement('style:header');
-                foreach ($hdr->getElements() as $elem) {
-                    $cl1 = get_class($elem);
-                    $cl2 = str_replace('\\Element\\', '\\Writer\\ODText\\Element\\', $cl1);
-                    if (class_exists($cl2)) {
-                        $wtr = new $cl2($xmlWriter, $elem);
-                        $wtr->write();
-                    }
-                }
-                $xmlWriter->endElement(); // style:header
-
-                break;
+                $this->writeHeaderFooter($xmlWriter, $hdr, true);
             }
             foreach ($sections[$i]->getFooters() as $hdr) {
-                $xmlWriter->startElement('style:footer');
-                foreach ($hdr->getElements() as $elem) {
-                    $cl1 = get_class($elem);
-                    $cl2 = str_replace('\\Element\\', '\\Writer\\ODText\\Element\\', $cl1);
-                    if (class_exists($cl2)) {
-                        $wtr = new $cl2($xmlWriter, $elem);
-                        $wtr->write();
-                    }
-                }
-                $xmlWriter->endElement(); // style:footer
-
-                break;
+                $this->writeHeaderFooter($xmlWriter, $hdr, false);
             }
             $xmlWriter->endElement(); // style:master-page
         }
         $xmlWriter->endElement(); // office:master-styles
+    }
+
+    private function writeHeaderFooter(XMLWriter $xmlWriter, Footer $container, bool $header): void
+    {
+        $type = $container->getType();
+        $variants = [
+            'default' => $header ? 'style:header' : 'style:footer',
+            'first' => $header ? 'style:header-first' : 'style:footer-first',
+            'even' => $header ? 'style:header-left' : 'style:footer-left',
+        ];
+        $elementName = $variants[$type] ?? $variants['default'];
+
+        $xmlWriter->startElement($elementName);
+        foreach ($container->getElements() as $element) {
+            if (!$element instanceof \PhpOffice\PhpWord\Element\AbstractElement) {
+                continue;
+            }
+            $writerClass = str_replace('\\Element\\', '\\Writer\\ODText\\Element\\', get_class($element));
+            if (class_exists($writerClass)) {
+                $writer = new $writerClass($xmlWriter, $element);
+                $writer->write();
+            }
+        }
+        $xmlWriter->endElement();
     }
 }

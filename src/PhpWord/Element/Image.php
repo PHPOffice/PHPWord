@@ -22,8 +22,10 @@ use PhpOffice\PhpWord\Exception\CreateTemporaryFileException;
 use PhpOffice\PhpWord\Exception\InvalidImageException;
 use PhpOffice\PhpWord\Exception\UnsupportedImageTypeException;
 use PhpOffice\PhpWord\Settings;
+use PhpOffice\PhpWord\Shared\Metafile;
 use PhpOffice\PhpWord\Shared\ZipArchive;
 use PhpOffice\PhpWord\Style\Image as ImageStyle;
+use RuntimeException;
 
 /**
  * Image element.
@@ -69,9 +71,16 @@ class Image extends AbstractElement
     /**
      * Name of image.
      *
-     * @var string
+     * @var null|string
      */
     private $name;
+
+    /**
+     * Image alt text.
+     *
+     * @var null|string
+     */
+    private $altText;
 
     /**
      * Image type.
@@ -145,14 +154,16 @@ class Image extends AbstractElement
      * @param string $source
      * @param mixed $style
      * @param bool $watermark
-     * @param string $name
+     * @param null|string $name
+     * @param null|string $altText
      */
-    public function __construct($source, $style = null, $watermark = false, $name = null)
+    public function __construct($source, $style = null, $watermark = false, $name = null, $altText = null)
     {
         $this->source = $source;
         $this->style = $this->setNewStyle(new ImageStyle(), $style, true);
         $this->setIsWatermark($watermark);
         $this->setName($name);
+        $this->setAltText($altText);
 
         $this->checkImage();
     }
@@ -190,11 +201,27 @@ class Image extends AbstractElement
     /**
      * Sets the image name.
      *
-     * @param string $value
+     * @param null|string $value
      */
     public function setName($value): void
     {
         $this->name = $value;
+    }
+
+    /**
+     * Get image alt text.
+     */
+    public function getAltText(): ?string
+    {
+        return $this->altText;
+    }
+
+    /**
+     * Sets the image alt text.
+     */
+    public function setAltText(?string $value): void
+    {
+        $this->altText = $value;
     }
 
     /**
@@ -373,6 +400,9 @@ class Image extends AbstractElement
 
         // Read image binary data and convert to hex/base64 string
         if ($this->sourceType == self::SOURCE_GD) {
+            if (!extension_loaded('gd')) {
+                throw new RuntimeException('The GD extension is required to process GD images.');
+            }
             $imageResource = call_user_func($this->imageCreateFunc, $actualSource);
             if ($this->imageType === 'image/png') {
                 // PNG images need to preserve alpha channel information
@@ -400,6 +430,37 @@ class Image extends AbstractElement
         }
 
         return $imageBinary;
+    }
+
+    /**
+     * Is a Windows metafile (WMF, EMF or EMF+).
+     */
+    public function isMetafile(): bool
+    {
+        return Metafile::isMimeType($this->imageType);
+    }
+
+    /**
+     * Get image string, converted to PNG if the image is a Windows metafile.
+     *
+     * Used by the writers whose output doesn't support metafiles (like HTML).
+     */
+    public function getImageStringForRendering(): ?string
+    {
+        $imageBinary = $this->getImageString();
+        if ($imageBinary === null || !$this->isMetafile()) {
+            return $imageBinary;
+        }
+
+        return Metafile::convertToPng($imageBinary);
+    }
+
+    /**
+     * Get image type of the image string returned by getImageStringForRendering().
+     */
+    public function getImageTypeForRendering(): string
+    {
+        return $this->isMetafile() ? 'image/png' : $this->imageType;
     }
 
     /**
@@ -440,10 +501,22 @@ class Image extends AbstractElement
         } else {
             $imageData = @getimagesize($this->source);
         }
+        if (!is_array($imageData) && $this->sourceType != self::SOURCE_GD) {
+            $imageData = $this->getMetafileImageSize();
+        }
         if (!is_array($imageData)) {
             throw new InvalidImageException(sprintf('Invalid image: %s', $this->source));
         }
         [$actualWidth, $actualHeight, $imageType] = $imageData;
+
+        // Windows metafiles (WMF, EMF, EMF+)
+        if (Metafile::isMimeType($imageType)) {
+            $this->imageType = $imageType;
+            $this->imageExtension = Metafile::getExtension($imageType);
+            $this->setProportionalSize($actualWidth, $actualHeight);
+
+            return;
+        }
 
         // Check image type support
         $supportedTypes = [IMAGETYPE_JPEG, IMAGETYPE_GIF, IMAGETYPE_PNG];
@@ -523,6 +596,21 @@ class Image extends AbstractElement
         }
 
         return $imageData;
+    }
+
+    /**
+     * Get size and mime type of a Windows metafile (WMF, EMF, EMF+) : [width, height, mimeType].
+     *
+     * @return null|array{0: int, 1: int, 2: string}
+     */
+    private function getMetafileImageSize(): ?array
+    {
+        $imageBinary = $this->getImageString();
+        if (empty($imageBinary)) {
+            return null;
+        }
+
+        return Metafile::getImageSize($imageBinary);
     }
 
     /**

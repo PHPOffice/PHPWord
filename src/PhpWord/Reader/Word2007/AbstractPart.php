@@ -302,7 +302,7 @@ abstract class AbstractPart
             $nodes = $xmlReader->getElements('w:r|w:hyperlink', $domNode);
             $hasRubyElement = $xmlReader->elementExists('w:r/w:ruby', $domNode);
             if ($nodes->length === 1 && !$hasRubyElement) {
-                $textContent = htmlspecialchars($xmlReader->getValue('w:t', $nodes->item(0)), ENT_QUOTES, 'UTF-8');
+                $textContent = htmlspecialchars($xmlReader->getValue('w:t', $nodes->item(0)) ?? '', ENT_QUOTES, 'UTF-8');
             } else {
                 $textContent = new TextRun($paragraphStyle);
                 foreach ($nodes as $node) {
@@ -369,6 +369,7 @@ abstract class AbstractPart
                     }
                     $formField->setEntries($listEntries);
                     if (null !== $formField->getValue()) {
+                        /** @phpstan-ignore offsetAccess.notFound */
                         $formField->setText($listEntries[$formField->getValue()]);
                     }
 
@@ -510,15 +511,17 @@ abstract class AbstractPart
             $endnote->setRelationId($wId);
         } elseif ($node->nodeName == 'w:pict') {
             // Image
-            $rId = $xmlReader->getAttribute('r:id', $node, 'v:shape/v:imagedata');
+            $xmlReader->registerNamespace('w10', 'urn:schemas-microsoft-com:office:word');
+            $shape = $xmlReader->getElement('v:shape', $node);
+            $rId = $xmlReader->getAttribute('r:id', $shape, 'v:imagedata');
             $target = $this->getMediaTarget($docPart, $rId);
-            if ($this->hasImageLoading() && null !== $target) {
+            if ($this->hasImageLoading() && null !== $shape && null !== $target) {
                 if ('External' == $this->getTargetMode($docPart, $rId)) {
                     $imageSource = $target;
                 } else {
                     $imageSource = "zip://{$this->docFile}#{$target}";
                 }
-                $parent->addImage($imageSource);
+                $parent->addImage($imageSource, ImageStyle::readVml($xmlReader, $shape), false, null, $xmlReader->getAttribute('alt', $shape));
             }
         } elseif ($node->nodeName == 'w:drawing') {
             // Office 2011 Image
@@ -527,16 +530,17 @@ abstract class AbstractPart
             $xmlReader->registerNamespace('pic', 'http://schemas.openxmlformats.org/drawingml/2006/picture');
             $xmlReader->registerNamespace('a', 'http://schemas.openxmlformats.org/drawingml/2006/main');
 
-            $name = $xmlReader->getAttribute('name', $node, 'wp:inline/a:graphic/a:graphicData/pic:pic/pic:nvPicPr/pic:cNvPr');
-            $embedId = $xmlReader->getAttribute('r:embed', $node, 'wp:inline/a:graphic/a:graphicData/pic:pic/pic:blipFill/a:blip');
-            if ($name === null && $embedId === null) { // some Converters puts images on a different path
-                $name = $xmlReader->getAttribute('name', $node, 'wp:anchor/a:graphic/a:graphicData/pic:pic/pic:nvPicPr/pic:cNvPr');
-                $embedId = $xmlReader->getAttribute('r:embed', $node, 'wp:anchor/a:graphic/a:graphicData/pic:pic/pic:blipFill/a:blip');
-            }
+            // An inline image, or a floating one
+            $frame = $xmlReader->getElement('wp:inline', $node) ?? $xmlReader->getElement('wp:anchor', $node);
+            $picture = 'a:graphic/a:graphicData/pic:pic';
+            // The alternative text is wp:docPr/@descr; pic:cNvPr may repeat it
+            $name = $xmlReader->getAttribute('name', $frame, $picture . '/pic:nvPicPr/pic:cNvPr');
+            $altText = $xmlReader->getAttribute('descr', $frame, 'wp:docPr') ?? $xmlReader->getAttribute('descr', $frame, $picture . '/pic:nvPicPr/pic:cNvPr');
+            $embedId = $xmlReader->getAttribute('r:embed', $frame, $picture . '/pic:blipFill/a:blip');
             $target = $this->getMediaTarget($docPart, $embedId);
-            if ($this->hasImageLoading() && null !== $target) {
+            if ($this->hasImageLoading() && null !== $frame && null !== $target) {
                 $imageSource = "zip://{$this->docFile}#{$target}";
-                $parent->addImage($imageSource, null, false, $name);
+                $parent->addImage($imageSource, ImageStyle::readDrawing($xmlReader, $frame), false, $name, $altText);
             }
         } elseif ($node->nodeName == 'w:object') {
             // Object
@@ -559,14 +563,14 @@ abstract class AbstractPart
                 if ($fallbackElements->length) {
                     $fallback = $fallbackElements->item(0);
                     // TextRun
-                    $textContent = htmlspecialchars($fallback->nodeValue, ENT_QUOTES, 'UTF-8');
+                    $textContent = htmlspecialchars($fallback->nodeValue ?? '', ENT_QUOTES, 'UTF-8');
 
                     $parent->addText($textContent, $fontStyle, $paragraphStyle);
                 }
             }
         } elseif ($node->nodeName == 'w:t' || $node->nodeName == 'w:delText') {
             // TextRun
-            $textContent = htmlspecialchars($xmlReader->getValue('.', $node), ENT_QUOTES, 'UTF-8');
+            $textContent = htmlspecialchars($xmlReader->getValue('.', $node) ?? '', ENT_QUOTES, 'UTF-8');
 
             if ($runParent->nodeName == 'w:hyperlink') {
                 $rId = $xmlReader->getAttribute('r:id', $runParent);

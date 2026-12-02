@@ -99,7 +99,7 @@ class Word2007Test extends AbstractWebServerEmbedded
         $footer->addImage($remoteImage);
 
         $writer = new Word2007($phpWord);
-        $file = __DIR__ . '/../_files/temp.docx';
+        $file = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'temp.docx';
         $writer->save($file);
 
         self::assertFileExists($file);
@@ -124,7 +124,7 @@ class Word2007Test extends AbstractWebServerEmbedded
             self::fail('Unable to create temp directory');
         }
         $writer->setUseDiskCaching(true, $dir);
-        $file = __DIR__ . '/../_files/temp.docx';
+        $file = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'temp.docx';
         $writer->save($file);
 
         self::assertFileExists($file);
@@ -145,6 +145,9 @@ class Word2007Test extends AbstractWebServerEmbedded
             'firefox.png' => '4.png',
             'duke_nukem.bmp' => '5.bmp',
             'angela_merkel.tif' => '6.tif',
+            'fish.wmf' => '7.wmf',
+            'inkscape_shapes.emf' => '8.emf',
+            'inkscape_shapes_emfplus.emf' => '9.emf',
         ];
         $phpWord = new PhpWord();
         $section = $phpWord->addSection();
@@ -161,6 +164,10 @@ class Word2007Test extends AbstractWebServerEmbedded
                 $mediaPath . "/section_image{$target}"
             );
         }
+
+        $contentTypes = (string) file_get_contents($doc->getPath() . '/[Content_Types].xml');
+        self::assertStringContainsString('<Default Extension="wmf" ContentType="image/x-wmf"/>', $contentTypes);
+        self::assertStringContainsString('<Default Extension="emf" ContentType="image/x-emf"/>', $contentTypes);
     }
 
     /**
@@ -212,7 +219,7 @@ class Word2007Test extends AbstractWebServerEmbedded
         $section->addText('Test 1');
 
         $writer = new Word2007($phpWord);
-        $file = __DIR__ . '/../_files/temp.docx';
+        $file = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'temp.docx';
         $writer->save($file);
 
         $finfo = new finfo(FILEINFO_MIME_TYPE);
