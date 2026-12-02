@@ -250,9 +250,10 @@ class Styles extends AbstractPart
             }
         }
 
+        $temp = $paragraphStyle ?? new ParagraphStyle(); // bug in Phpstan 2.3.7
         // w:pPr
         if (null !== $paragraphStyle || null !== $outlineLevel) {
-            $styleWriter = new ParagraphStyleWriter($xmlWriter, $paragraphStyle ?? new ParagraphStyle());
+            $styleWriter = new ParagraphStyleWriter($xmlWriter, $temp);
             $styleWriter->setOutlineLevel($outlineLevel);
             $styleWriter->write();
         }

@@ -430,6 +430,10 @@ class Html
             $newElement = $element;
         }
 
+        // I have no idea why Phpstan now requires these
+        /** @var DOMNode $node */
+        /** @var array $styles */
+        /** @var array $data */
         static::parseChildNodes($node, $newElement, $styles, $data);
     }
 
@@ -1104,7 +1108,7 @@ class Html
                     }
                     if (false !== strpos($property, '-')) {
                         $tmp = explode('-', $property);
-                        $which = $tmp[1];
+                        $which = $tmp[1] ?? '';
                         $which = ucfirst($which); // e.g. bottom -> Bottom
                     } else {
                         $which = '';
