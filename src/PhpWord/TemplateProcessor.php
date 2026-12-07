@@ -958,7 +958,7 @@ class TemplateProcessor
         $escapedMacroOpeningChars = preg_quote(self::$macroOpeningChars);
         $escapedMacroClosingChars = preg_quote(self::$macroClosingChars);
         preg_match(
-            '/(<\?xml.*)(<w:p.*>' . $escapedMacroOpeningChars . $blockname . $escapedMacroClosingChars . '<\/w:.*?p>)(.*)(<w:p.*' . $escapedMacroOpeningChars . '\/' . $blockname . $escapedMacroClosingChars . '<\/w:.*?p>)/is',
+            '/(<\?xml.*)(<w:p\b(?:(?!<w:p\b).)*?' . $escapedMacroOpeningChars . $blockname . $escapedMacroClosingChars . '.*?<\/w:p>)(.*)(<w:p\b(?:(?!<w:p\b).)*?' . $escapedMacroOpeningChars . '\/' . $blockname . $escapedMacroClosingChars . '.*?<\/w:p>)/is',
             $this->tempDocumentMainPart,
             $matches
         );
