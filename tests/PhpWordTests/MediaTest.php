@@ -21,6 +21,7 @@ namespace PhpOffice\PhpWordTests;
 use Exception;
 use PhpOffice\PhpWord\Element\Image;
 use PhpOffice\PhpWord\Media;
+use PhpOffice\PhpWord\PhpWord;
 
 /**
  * Test class for PhpOffice\PhpWord\Media.
@@ -120,6 +121,54 @@ class MediaTest extends AbstractWebServerEmbedded
 
         Media::resetElements();
         self::assertCount(0, Media::getElements('footer1'));
+    }
+
+    public function testRelationIdsAndTargetsOfMixedMedia(): void
+    {
+        $mars = __DIR__ . '/_files/images/mars.jpg';
+        $firefox = __DIR__ . '/_files/images/firefox.png';
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $header = $section->addHeader();
+        $footnote = $section->addFootnote();
+
+        $section->addLink('http://a.test');
+        $marsImage = $section->addImage($mars);
+        $section->addLink('http://b.test');
+        $firefoxImage = $section->addImage($firefox);
+        $section->addLink('http://a.test');
+        $marsAgain = $section->addImage($mars);
+        $header->addLink('http://a.test');
+        $headerImage = $header->addImage($firefox);
+        $footnote->addImage($mars);
+        $footnote->addLink('http://c.test');
+
+        $summary = static function (array $elements): array {
+            return array_values(array_map(static function (array $data): array {
+                return [$data['rID'], $data['type'], $data['mediaIndex'], $data['target']];
+            }, $elements));
+        };
+
+        self::assertSame([
+            [1, 'link', 1, 'http://a.test'],
+            [2, 'image', 1, 'section_image1.jpg'],
+            [3, 'link', 2, 'http://b.test'],
+            [4, 'image', 2, 'section_image2.png'],
+        ], $summary(Media::getElements('section')));
+        self::assertSame([
+            [1, 'link', 1, 'http://a.test'],
+            [2, 'image', 1, 'header1_image1.png'],
+        ], $summary(Media::getElements('header1')));
+        self::assertSame([
+            [1, 'image', 1, 'footnote_image1.jpg'],
+            [2, 'link', 1, 'http://c.test'],
+        ], $summary(Media::getElements('footnote')));
+        self::assertSame(2, $marsImage->getRelationId());
+        self::assertSame(4, $firefoxImage->getRelationId());
+        self::assertSame(2, $marsAgain->getRelationId());
+        self::assertSame('section_image1.jpg', $marsAgain->getTarget());
+        self::assertSame(1, $marsAgain->getMediaIndex());
+        self::assertSame(2, $headerImage->getRelationId());
     }
 
     /**

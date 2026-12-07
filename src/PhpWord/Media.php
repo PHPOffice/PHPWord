@@ -55,10 +55,8 @@ class Media
 
         // Add media if not exists or point to existing media
         if (!isset(self::$elements[$container][$mediaId])) {
-            $mediaCount = self::countElements($container);
-            $mediaTypeCount = self::countElements($container, $mediaType);
-            ++$mediaTypeCount;
-            $rId = ++$mediaCount;
+            $mediaTypeCount = self::lastMediaIndex($container, $mediaType) + 1;
+            $rId = count(self::$elements[$container]) + 1;
             $target = null;
             $mediaData = ['mediaIndex' => $mediaTypeCount];
 
@@ -138,6 +136,29 @@ class Media
         }
 
         return $mediaCount;
+    }
+
+    /**
+     * Get the media index of the last element of a type, which equals the number of elements of that type.
+     *
+     * Searching backwards stops at the previous element of the same type, so each insert costs O(1) amortized.
+     *
+     * @param string $container
+     * @param string $mediaType
+     *
+     * @return int
+     */
+    private static function lastMediaIndex($container, $mediaType)
+    {
+        $mediaData = end(self::$elements[$container]);
+        while (false !== $mediaData) {
+            if ($mediaType == $mediaData['type']) {
+                return $mediaData['mediaIndex'];
+            }
+            $mediaData = prev(self::$elements[$container]);
+        }
+
+        return 0;
     }
 
     /**
