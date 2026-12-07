@@ -22,6 +22,7 @@ use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\Media;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Shared\ZipArchive;
+use Throwable;
 
 /**
  * Word2007 writer.
@@ -94,51 +95,58 @@ class Word2007 extends AbstractWriter implements WriterInterface
     public function save(string $filename): void
     {
         $filename = $this->getTempFile($filename);
-        $zip = $this->getZipArchive($filename);
-        $phpWord = $this->getPhpWord();
 
-        // Content types
-        $this->contentTypes['default'] = [
-            'rels' => 'application/vnd.openxmlformats-package.relationships+xml',
-            'xml' => 'application/xml',
-        ];
+        try {
+            $zip = $this->getZipArchive($filename);
+            $phpWord = $this->getPhpWord();
 
-        // Add section media files
-        $sectionMedia = Media::getElements('section');
-        if (!empty($sectionMedia)) {
-            $this->addFilesToPackage($zip, $sectionMedia);
-            $this->registerContentTypes($sectionMedia);
-            foreach ($sectionMedia as $element) {
-                $this->relationships[] = $element;
+            // Content types
+            $this->contentTypes['default'] = [
+                'rels' => 'application/vnd.openxmlformats-package.relationships+xml',
+                'xml' => 'application/xml',
+            ];
+
+            // Add section media files
+            $sectionMedia = Media::getElements('section');
+            if (!empty($sectionMedia)) {
+                $this->addFilesToPackage($zip, $sectionMedia);
+                $this->registerContentTypes($sectionMedia);
+                foreach ($sectionMedia as $element) {
+                    $this->relationships[] = $element;
+                }
             }
-        }
 
-        // Add header/footer media files & relations
-        $this->addHeaderFooterMedia($zip, 'header');
-        $this->addHeaderFooterMedia($zip, 'footer');
+            // Add header/footer media files & relations
+            $this->addHeaderFooterMedia($zip, 'header');
+            $this->addHeaderFooterMedia($zip, 'footer');
 
-        // Add header/footer contents
-        $rId = Media::countElements('section') + 6; //@see Rels::writeDocRels for 6 first elements
-        $sections = $phpWord->getSections();
-        foreach ($sections as $section) {
-            $this->addHeaderFooterContent($section, $zip, 'header', $rId);
-            $this->addHeaderFooterContent($section, $zip, 'footer', $rId);
-        }
-
-        $this->addNotes($zip, $rId, 'footnote');
-        $this->addNotes($zip, $rId, 'endnote');
-        $this->addComments($zip, $rId);
-        $this->addChart($zip, $rId);
-
-        // Write parts
-        foreach ($this->parts as $partName => $fileName) {
-            if ($fileName != '') {
-                $zip->addFromString($fileName, $this->getWriterPart($partName)->write());
+            // Add header/footer contents
+            $rId = Media::countElements('section') + 6; //@see Rels::writeDocRels for 6 first elements
+            $sections = $phpWord->getSections();
+            foreach ($sections as $section) {
+                $this->addHeaderFooterContent($section, $zip, 'header', $rId);
+                $this->addHeaderFooterContent($section, $zip, 'footer', $rId);
             }
-        }
 
-        // Close zip archive and cleanup temp file
-        $zip->close();
+            $this->addNotes($zip, $rId, 'footnote');
+            $this->addNotes($zip, $rId, 'endnote');
+            $this->addComments($zip, $rId);
+            $this->addChart($zip, $rId);
+
+            // Write parts
+            foreach ($this->parts as $partName => $fileName) {
+                if ($fileName != '') {
+                    $zip->addFromString($fileName, $this->getWriterPart($partName)->write());
+                }
+            }
+
+            // Close zip archive
+            $zip->close();
+        } catch (Throwable $e) {
+            $this->removeTempFile();
+
+            throw $e;
+        }
         $this->cleanupTempFile();
     }
 

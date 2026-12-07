@@ -227,6 +227,8 @@ abstract class AbstractWriter implements WriterInterface
             if (false === $filename) {
                 $filename = $this->originalFilename; // @codeCoverageIgnore
             } // @codeCoverageIgnore
+        } else {
+            $filename .= uniqid('.', true) . '.tmp';
         }
         $this->tempFilename = $filename;
 
@@ -238,13 +240,29 @@ abstract class AbstractWriter implements WriterInterface
      */
     protected function cleanupTempFile(): void
     {
-        if ($this->originalFilename != $this->tempFilename) {
+        if (strpos(strtolower($this->originalFilename), 'php://') !== 0) {
+            if (false === rename($this->tempFilename, $this->originalFilename)) {
+                throw new CopyFileException($this->tempFilename, $this->originalFilename); // @codeCoverageIgnore
+            }
+        } elseif ($this->originalFilename != $this->tempFilename) {
             // @codeCoverageIgnoreStart
             // Can't find any test case. Uncomment when found.
             if (false === copy($this->tempFilename, $this->originalFilename)) {
                 throw new CopyFileException($this->tempFilename, $this->originalFilename);
             }
             // @codeCoverageIgnoreEnd
+            @unlink($this->tempFilename);
+        }
+
+        $this->clearTempDir();
+    }
+
+    /**
+     * Remove temporary file after a failed save.
+     */
+    protected function removeTempFile(): void
+    {
+        if ($this->originalFilename != $this->tempFilename) {
             @unlink($this->tempFilename);
         }
 

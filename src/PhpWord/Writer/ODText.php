@@ -24,6 +24,7 @@ use PhpOffice\PhpWord\Element\Formula;
 use PhpOffice\PhpWord\Media;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Writer\ODText\Part\AbstractPart;
+use Throwable;
 
 /**
  * ODText writer.
@@ -73,43 +74,50 @@ class ODText extends AbstractWriter implements WriterInterface
     public function save(string $filename): void
     {
         $filename = $this->getTempFile($filename);
-        $zip = $this->getZipArchive($filename);
 
-        // Add section media files
-        $sectionMedia = Media::getElements('section');
-        if (!empty($sectionMedia)) {
-            $this->addFilesToPackage($zip, $sectionMedia);
-        }
+        try {
+            $zip = $this->getZipArchive($filename);
 
-        // Write parts
-        foreach ($this->parts as $partName => $fileName) {
-            if ($fileName === '') {
-                continue;
-            }
-            $part = $this->getWriterPart($partName);
-            if (!$part instanceof AbstractPart) {
-                continue;
+            // Add section media files
+            $sectionMedia = Media::getElements('section');
+            if (!empty($sectionMedia)) {
+                $this->addFilesToPackage($zip, $sectionMedia);
             }
 
-            $part->setObjects($this->objects);
+            // Write parts
+            foreach ($this->parts as $partName => $fileName) {
+                if ($fileName === '') {
+                    continue;
+                }
+                $part = $this->getWriterPart($partName);
+                if (!$part instanceof AbstractPart) {
+                    continue;
+                }
 
-            $zip->addFromString($fileName, $part->write());
+                $part->setObjects($this->objects);
 
-            $this->objects = $part->getObjects();
-        }
+                $zip->addFromString($fileName, $part->write());
 
-        // Write objects charts
-        if (!empty($this->objects)) {
-            $writer = new MathML();
-            foreach ($this->objects as $idxObject => $object) {
-                if ($object instanceof Formula) {
-                    $zip->addFromString('Formula' . $idxObject . '/content.xml', $writer->write($object->getMath()));
+                $this->objects = $part->getObjects();
+            }
+
+            // Write objects charts
+            if (!empty($this->objects)) {
+                $writer = new MathML();
+                foreach ($this->objects as $idxObject => $object) {
+                    if ($object instanceof Formula) {
+                        $zip->addFromString('Formula' . $idxObject . '/content.xml', $writer->write($object->getMath()));
+                    }
                 }
             }
-        }
 
-        // Close zip archive and cleanup temp file
-        $zip->close();
+            // Close zip archive
+            $zip->close();
+        } catch (Throwable $e) {
+            $this->removeTempFile();
+
+            throw $e;
+        }
         $this->cleanupTempFile();
     }
 }
