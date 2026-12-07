@@ -20,6 +20,7 @@ namespace PhpOffice\PhpWord\Writer;
 
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Writer\EPub3\Part\AbstractPart;
+use Throwable;
 
 /**
  * EPub3 writer.
@@ -64,26 +65,33 @@ class EPub3 extends AbstractWriter implements WriterInterface
     public function save(string $filename): void
     {
         $filename = $this->getTempFile($filename);
-        $zip = $this->getZipArchive($filename);
 
-        // Add mimetype first without compression
-        $zip->addFromString('mimetype', 'application/epub+zip');
-        $zip->addEmptyDir('META-INF');
+        try {
+            $zip = $this->getZipArchive($filename);
 
-        // Add other files
-        foreach ($this->parts as $partName => $fileName) {
-            if ($fileName === '') {
-                continue;
+            // Add mimetype first without compression
+            $zip->addFromString('mimetype', 'application/epub+zip');
+            $zip->addEmptyDir('META-INF');
+
+            // Add other files
+            foreach ($this->parts as $partName => $fileName) {
+                if ($fileName === '') {
+                    continue;
+                }
+                $part = $this->getWriterPart($partName);
+                if (!$part instanceof AbstractPart) {
+                    continue;
+                }
+                $zip->addFromString($fileName, $part->write());
             }
-            $part = $this->getWriterPart($partName);
-            if (!$part instanceof AbstractPart) {
-                continue;
-            }
-            $zip->addFromString($fileName, $part->write());
+
+            // Close zip archive
+            $zip->close();
+        } catch (Throwable $e) {
+            $this->removeTempFile();
+
+            throw $e;
         }
-
-        // Close zip archive
-        $zip->close();
 
         // Cleanup temp file
         $this->cleanupTempFile();

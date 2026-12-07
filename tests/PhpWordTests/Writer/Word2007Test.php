@@ -19,12 +19,16 @@
 namespace PhpOffice\PhpWordTests\Writer;
 
 use finfo;
+use PhpOffice\PhpWord\Exception\Exception;
+use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings;
+use PhpOffice\PhpWord\Shared\ZipArchive as SharedZipArchive;
 use PhpOffice\PhpWord\SimpleType\Jc;
 use PhpOffice\PhpWord\Writer\Word2007;
 use PhpOffice\PhpWordTests\AbstractWebServerEmbedded;
 use PhpOffice\PhpWordTests\TestHelperDOCX;
+use ZipArchive;
 
 /**
  * Test class for PhpOffice\PhpWord\Writer\Word2007.
@@ -133,6 +137,56 @@ class Word2007Test extends AbstractWebServerEmbedded
         TestHelperDOCX::deleteDir($dir);
     }
 
+    public function testSaveToSourceFile(): void
+    {
+        $file = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'inplace.docx';
+        copy(__DIR__ . '/../_files/documents/reader.docx', $file);
+
+        $phpWord = IOFactory::load($file);
+        IOFactory::createWriter($phpWord)->save($file);
+
+        self::assertFileExists($file);
+        self::assertSame([], glob($file . '.*'));
+        $zip = new ZipArchive();
+        self::assertTrue($zip->open($file));
+        self::assertNotFalse($zip->locateName('word/media/section_image1.jpg'));
+        $zip->close();
+
+        unlink($file);
+    }
+
+    public function testFailedSaveKeepsTargetAndRemovesTempFile(): void
+    {
+        Settings::setZipClass(Settings::PCLZIP);
+        $file = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'failed.docx';
+        file_put_contents($file, 'old');
+
+        $phpWord = new PhpWord();
+        $phpWord->addSection()->addImage(__DIR__ . '/../_files/images/earth.jpg');
+        $writer = new class($phpWord) extends Word2007 {
+            protected function addFilesToPackage(SharedZipArchive $zip, $elements): void
+            {
+                parent::addFilesToPackage($zip, $elements);
+
+                throw new Exception('Write failed');
+            }
+        };
+
+        try {
+            $writer->save($file);
+            self::fail('Expected exception');
+        } catch (Exception $e) {
+            self::assertSame('Write failed', $e->getMessage());
+        } finally {
+            Settings::setZipClass(Settings::ZIPARCHIVE);
+        }
+
+        self::assertStringEqualsFile($file, 'old');
+        self::assertSame([], glob($file . '.*'));
+
+        unlink($file);
+    }
+
     /**
      * Check content types.
      */
@@ -202,7 +256,7 @@ class Word2007Test extends AbstractWebServerEmbedded
      */
     public function testSetUseDiskCachingException(): void
     {
-        $this->expectException(\PhpOffice\PhpWord\Exception\Exception::class);
+        $this->expectException(Exception::class);
         $dir = implode(DIRECTORY_SEPARATOR, [PHPWORD_TESTS_BASE_DIR, 'foo']);
 
         $object = new Word2007();
