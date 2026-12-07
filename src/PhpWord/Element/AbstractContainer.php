@@ -138,6 +138,9 @@ abstract class AbstractContainer extends AbstractElement
     {
         $elementClass = __NAMESPACE__ . '\\' . $elementName;
         $this->checkValidity($elementName);
+        if ($this->phpWord !== null) {
+            $this->phpWord->activate();
+        }
 
         // Get arguments
         $args = func_get_args();

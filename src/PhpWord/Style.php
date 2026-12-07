@@ -148,6 +148,19 @@ class Style
     }
 
     /**
+     * Replace all styles and return the previous ones.
+     *
+     * @internal
+     */
+    public static function swapStyles(array $styles): array
+    {
+        $previous = self::$styles;
+        self::$styles = $styles;
+
+        return $previous;
+    }
+
+    /**
      * Set default paragraph style.
      *
      * @param AbstractStyle|array $styles Paragraph style definition

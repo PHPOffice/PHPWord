@@ -20,6 +20,7 @@ namespace PhpOffice\PhpWordTests;
 
 use BadMethodCallException;
 use DateTimeImmutable;
+use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\Metadata\DocInfo;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings;
@@ -236,5 +237,42 @@ class PhpWordTest extends \PHPUnit\Framework\TestCase
     {
         $phpWord = new PhpWord();
         self::assertInstanceOf('PhpOffice\\PhpWord\\Metadata\\Settings', $phpWord->getSettings());
+    }
+
+    /**
+     * @dataProvider provideOtherDocument
+     */
+    public function testOtherDocumentKeepsMediaAndStyles(?string $otherFile): void
+    {
+        $phpWord = new PhpWord();
+        $phpWord->addFontStyle('Red', ['color' => 'FF0000']);
+        $section = $phpWord->addSection();
+        $section->addImage(__DIR__ . '/_files/images/mario.gif');
+        $section->addLink('https://github.com/PHPOffice/PHPWord');
+
+        $other = $otherFile === null ? new PhpWord() : IOFactory::load($otherFile);
+
+        try {
+            $doc = TestHelperDOCX::getDocument($phpWord);
+            self::assertFileExists($doc->getPath() . '/word/media/section_image1.gif');
+            $relations = (string) file_get_contents($doc->getPath() . '/word/_rels/document.xml.rels');
+            self::assertStringContainsString('Target="media/section_image1.gif"', $relations);
+            self::assertStringContainsString('Target="https://github.com/PHPOffice/PHPWord"', $relations);
+            self::assertTrue($doc->elementExists('/w:styles/w:style/w:name[@w:val="Red"]', 'word/styles.xml'));
+            TestHelperDOCX::clear();
+
+            $doc = TestHelperDOCX::getDocument($other);
+            $relations = (string) file_get_contents($doc->getPath() . '/word/_rels/document.xml.rels');
+            self::assertStringNotContainsString('Target="media/section_image1.gif"', $relations);
+            self::assertFalse($doc->elementExists('/w:styles/w:style/w:name[@w:val="Red"]', 'word/styles.xml'));
+        } finally {
+            TestHelperDOCX::clear();
+        }
+    }
+
+    public static function provideOtherDocument(): iterable
+    {
+        yield 'new PhpWord' => [null];
+        yield 'IOFactory::load' => [__DIR__ . '/_files/documents/reader.docx'];
     }
 }
