@@ -19,12 +19,14 @@
 namespace PhpOffice\PhpWordTests\Writer;
 
 use finfo;
+use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\Jc;
 use PhpOffice\PhpWord\Writer\Word2007;
 use PhpOffice\PhpWordTests\AbstractWebServerEmbedded;
 use PhpOffice\PhpWordTests\TestHelperDOCX;
+use ZipArchive;
 
 /**
  * Test class for PhpOffice\PhpWord\Writer\Word2007.
@@ -131,6 +133,30 @@ class Word2007Test extends AbstractWebServerEmbedded
 
         unlink($file);
         TestHelperDOCX::deleteDir($dir);
+    }
+
+    public function testSaveLoadedDocumentKeepsFirstZipEntryImage(): void
+    {
+        $phpWord = new PhpWord();
+        $phpWord->addSection()->addImage(__DIR__ . '/../_files/images/earth.jpg');
+        $source = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'source.docx';
+        $target = PHPWORD_TEST_TEMP_DIR . DIRECTORY_SEPARATOR . 'target.docx';
+        (new Word2007($phpWord))->save($source);
+
+        $zip = new ZipArchive();
+        $zip->open($source);
+        self::assertSame(0, $zip->locateName('word/media/section_image1.jpg'));
+        $zip->close();
+
+        (new Word2007(IOFactory::load($source)))->save($target);
+
+        $zip = new ZipArchive();
+        $zip->open($target);
+        self::assertNotFalse($zip->locateName('word/media/section_image1.jpg'));
+        $zip->close();
+
+        unlink($source);
+        unlink($target);
     }
 
     /**
