@@ -102,6 +102,8 @@ abstract class AbstractWriter implements WriterInterface
     public function getPhpWord()
     {
         if (null !== $this->phpWord) {
+            $this->phpWord->activate();
+
             return $this->phpWord;
         }
 

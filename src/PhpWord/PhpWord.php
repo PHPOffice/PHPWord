@@ -69,15 +69,34 @@ class PhpWord
     private $metadata = [];
 
     /**
+     * Document that currently owns the Media and Style registries.
+     *
+     * @var null|PhpWord
+     */
+    private static $activeDocument;
+
+    /**
+     * Media elements kept while another document is active.
+     *
+     * @var array
+     */
+    private $media = [];
+
+    /**
+     * Styles kept while another document is active.
+     *
+     * @var array
+     */
+    private $styles = [];
+
+    /**
      * Create new instance.
      *
      * Collections are created dynamically
      */
     public function __construct()
     {
-        // Reset Media and styles
-        Media::resetElements();
-        Style::resetStyles();
+        $this->activate();
         Settings::setDefaultRtl(null);
 
         // Collection
@@ -142,11 +161,37 @@ class PhpWord
 
         // Run add style method
         if (in_array($function, $addStyle)) {
+            $this->activate();
+
             return forward_static_call_array(['PhpOffice\\PhpWord\\Style', $function], $args);
         }
 
         // Exception
         throw new BadMethodCallException("Method $function is not defined.");
+    }
+
+    /**
+     * Load this document's media and styles into the static Media and Style registries.
+     *
+     * The registries are shared, so the previously active document's entries are kept on it until it is activated again.
+     *
+     * @internal
+     */
+    public function activate(): void
+    {
+        if (self::$activeDocument === $this) {
+            return;
+        }
+
+        $media = Media::swapElements($this->media);
+        $styles = Style::swapStyles($this->styles);
+        if (self::$activeDocument !== null) {
+            self::$activeDocument->media = $media;
+            self::$activeDocument->styles = $styles;
+        }
+        $this->media = [];
+        $this->styles = [];
+        self::$activeDocument = $this;
     }
 
     /**
@@ -320,6 +365,8 @@ class PhpWord
      */
     public function setDefaultParagraphStyle($styles)
     {
+        $this->activate();
+
         return Style::setDefaultParagraphStyle($styles);
     }
 

@@ -206,4 +206,17 @@ class Media
     {
         self::$elements = [];
     }
+
+    /**
+     * Replace all media elements and return the previous ones.
+     *
+     * @internal
+     */
+    public static function swapElements(array $elements): array
+    {
+        $previous = self::$elements;
+        self::$elements = $elements;
+
+        return $previous;
+    }
 }
