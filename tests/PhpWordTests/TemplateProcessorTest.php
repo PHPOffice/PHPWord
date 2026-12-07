@@ -1042,6 +1042,54 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
         self::assertTrue($docFound);
     }
 
+    private function getBlockMainPartWithParagraphProperties(): string
+    {
+        return '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            . '<w:p><w:r><w:t>before</w:t></w:r></w:p>'
+            . '<w:p><w:pPr><w:jc w:val="left"/></w:pPr><w:proofErr w:type="spellStart"/><w:r><w:t>${blk}</w:t></w:r><w:proofErr w:type="spellEnd"/></w:p>'
+            . '<w:p><w:r><w:t>inside</w:t></w:r></w:p>'
+            . '<w:p w:rsidR="00A1"><w:pPr><w:jc w:val="left"/></w:pPr><w:proofErr w:type="spellStart"/><w:r><w:t>${/blk}</w:t></w:r><w:proofErr w:type="spellEnd"/></w:p>'
+            . '<w:p><w:r><w:t>after</w:t></w:r></w:p>'
+            . '</w:body></w:document>';
+    }
+
+    /**
+     * @covers ::deleteBlock
+     */
+    public function testDeleteBlockWithParagraphProperties(): void
+    {
+        $templateProcessor = new TestableTemplateProcesor($this->getBlockMainPartWithParagraphProperties());
+        $templateProcessor->deleteBlock('blk');
+
+        self::assertSame(
+            '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            . '<w:p><w:r><w:t>before</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>after</w:t></w:r></w:p>'
+            . '</w:body></w:document>',
+            $templateProcessor->getMainPart()
+        );
+        self::assertNotFalse(simplexml_load_string($templateProcessor->getMainPart()));
+    }
+
+    /**
+     * @covers ::replaceBlock
+     */
+    public function testReplaceBlockWithParagraphProperties(): void
+    {
+        $templateProcessor = new TestableTemplateProcesor($this->getBlockMainPartWithParagraphProperties());
+        $templateProcessor->replaceBlock('blk', '<w:p><w:r><w:t>replaced</w:t></w:r></w:p>');
+
+        self::assertSame(
+            '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            . '<w:p><w:r><w:t>before</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>replaced</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>after</w:t></w:r></w:p>'
+            . '</w:body></w:document>',
+            $templateProcessor->getMainPart()
+        );
+        self::assertNotFalse(simplexml_load_string($templateProcessor->getMainPart()));
+    }
+
     /**
      * @covers ::getVariableCount
      */
