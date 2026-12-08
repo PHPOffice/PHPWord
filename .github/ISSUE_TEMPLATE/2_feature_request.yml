@@ -29,7 +29,5 @@ body:
       label: Priority
       description: Funded tickets have a higher priority.
       options:
-        - label: I want to crowdfund the feature (with [@algora-io](https://docs.algora.io/bounties/overview)) and fund a community developer.
-          required: false
         - label: I want to pay the feature and fund a maintainer for that. (Contact @Progi1984)
           required: false
