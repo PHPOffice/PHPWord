@@ -40,6 +40,16 @@ class Document extends AbstractPart
     private $phpWord;
 
     /**
+     * Header and footer parts already read, keyed by their path in the archive.
+     *
+     * Each section repeats the references to its headers and footers, and they
+     * usually point to the same few parts, so each part is read once per load.
+     *
+     * @var array<string, XMLReader>
+     */
+    private $headerFooterReaders = [];
+
+    /**
      * Read document.xml.
      */
     public function read(PhpWord $phpWord): void
@@ -59,6 +69,8 @@ class Document extends AbstractPart
                 }
             }
         }
+
+        $this->headerFooterReaders = [];
     }
 
     /**
@@ -78,8 +90,7 @@ class Document extends AbstractPart
                     $hfObject = $section->$addMethod($hfSetting['type']);
 
                     // Read header/footer content
-                    $xmlReader = new XMLReader();
-                    $xmlReader->getDomFromZip($this->docFile, $xmlFile);
+                    $xmlReader = $this->getHeaderFooterReader($xmlFile);
                     $nodes = $xmlReader->getElements('*');
                     if ($nodes->length > 0) {
                         foreach ($nodes as $node) {
@@ -92,6 +103,20 @@ class Document extends AbstractPart
                 }
             }
         }
+    }
+
+    /**
+     * Get the reader of a header or footer part, reading the part only the first time.
+     */
+    private function getHeaderFooterReader(string $xmlFile): XMLReader
+    {
+        if (!isset($this->headerFooterReaders[$xmlFile])) {
+            $xmlReader = new XMLReader();
+            $xmlReader->getDomFromZip($this->docFile, $xmlFile);
+            $this->headerFooterReaders[$xmlFile] = $xmlReader;
+        }
+
+        return $this->headerFooterReaders[$xmlFile];
     }
 
     /**
