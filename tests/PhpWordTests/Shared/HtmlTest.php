@@ -1459,4 +1459,115 @@ HTML;
             $doc->getElementAttribute('/w:document/w:body/w:p/w:r/w:ruby/w:rubyPr/w:lid', 'w:val')
         );
     }
+
+    public function testParseNestedListWithParagraphsBeforeAndAfter(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $html = '<ul><li>Item 1</li><li><p>play</p><ul><li>tic</li><li>tac</li><li>toe</li></ul><p>with friends</p></li><li>item 3</li></ul>';
+
+        Html::addHtml($section, $html, false, false);
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        self::assertEquals('Item 1', $doc->getElement('/w:document/w:body/w:p[1]/w:r/w:t')->textContent);
+        self::assertEquals('0', $doc->getElementAttribute('/w:document/w:body/w:p[1]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals('play', $doc->getElement('/w:document/w:body/w:p[2]/w:r/w:t')->textContent);
+        self::assertEquals('0', $doc->getElementAttribute('/w:document/w:body/w:p[2]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[2]/w:r[2]'));
+        self::assertEquals('tic', $doc->getElement('/w:document/w:body/w:p[3]/w:r/w:t')->textContent);
+        self::assertEquals('1', $doc->getElementAttribute('/w:document/w:body/w:p[3]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals('tac', $doc->getElement('/w:document/w:body/w:p[4]/w:r/w:t')->textContent);
+        self::assertEquals('1', $doc->getElementAttribute('/w:document/w:body/w:p[4]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals('toe', $doc->getElement('/w:document/w:body/w:p[5]/w:r/w:t')->textContent);
+        self::assertEquals('1', $doc->getElementAttribute('/w:document/w:body/w:p[5]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals('with friends', $doc->getElement('/w:document/w:body/w:p[6]/w:r/w:t')->textContent);
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[6]/w:pPr/w:numPr'));
+        self::assertEquals('item 3', $doc->getElement('/w:document/w:body/w:p[7]/w:r/w:t')->textContent);
+        self::assertEquals('0', $doc->getElementAttribute('/w:document/w:body/w:p[7]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[8]'));
+    }
+
+    public function testParseNestedListWithInlineContentAndWhitespaceAfter(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $html = '<ul><li>play<ul><li>tic</li></ul><b>with</b> <i>friends</i></li><li>only nested<ul><li>sub</li></ul>   <!-- trailing comment --></li></ul>';
+
+        Html::addHtml($section, $html, false, true);
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        self::assertEquals('play', $doc->getElement('/w:document/w:body/w:p[1]/w:r/w:t')->textContent);
+        self::assertEquals('tic', $doc->getElement('/w:document/w:body/w:p[2]/w:r/w:t')->textContent);
+        self::assertEquals('with', $doc->getElement('/w:document/w:body/w:p[3]/w:r[1]/w:t')->textContent);
+        self::assertTrue($doc->elementExists('/w:document/w:body/w:p[3]/w:r[1]/w:rPr/w:b'));
+        self::assertEquals(' ', $doc->getElement('/w:document/w:body/w:p[3]/w:r[2]/w:t')->textContent);
+        self::assertEquals('friends', $doc->getElement('/w:document/w:body/w:p[3]/w:r[3]/w:t')->textContent);
+        self::assertTrue($doc->elementExists('/w:document/w:body/w:p[3]/w:r[3]/w:rPr/w:i'));
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[3]/w:pPr/w:numPr'));
+        self::assertEquals('only nested', $doc->getElement('/w:document/w:body/w:p[4]/w:r/w:t')->textContent);
+        self::assertEquals('sub', $doc->getElement('/w:document/w:body/w:p[5]/w:r/w:t')->textContent);
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[6]'));
+    }
+
+    public function testParseNestedListWithMultipleNestedListsInSameItem(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $html = '<ol><li><p>before</p><ul><li>first sub</li></ul><p>middle</p><ul><li>second sub</li></ul><p>after</p></li><li>next</li></ol>';
+
+        Html::addHtml($section, $html, false, false);
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        self::assertEquals('before', $doc->getElement('/w:document/w:body/w:p[1]/w:r/w:t')->textContent);
+        self::assertEquals('0', $doc->getElementAttribute('/w:document/w:body/w:p[1]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals('first sub', $doc->getElement('/w:document/w:body/w:p[2]/w:r/w:t')->textContent);
+        self::assertEquals('1', $doc->getElementAttribute('/w:document/w:body/w:p[2]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals('middle', $doc->getElement('/w:document/w:body/w:p[3]/w:r/w:t')->textContent);
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[3]/w:pPr/w:numPr'));
+        self::assertEquals('second sub', $doc->getElement('/w:document/w:body/w:p[4]/w:r/w:t')->textContent);
+        self::assertEquals('1', $doc->getElementAttribute('/w:document/w:body/w:p[4]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals('after', $doc->getElement('/w:document/w:body/w:p[5]/w:r/w:t')->textContent);
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[5]/w:pPr/w:numPr'));
+        self::assertEquals('next', $doc->getElement('/w:document/w:body/w:p[6]/w:r/w:t')->textContent);
+        self::assertEquals('0', $doc->getElementAttribute('/w:document/w:body/w:p[6]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals(
+            $doc->getElementAttribute('/w:document/w:body/w:p[1]/w:pPr/w:numPr/w:numId', 'w:val'),
+            $doc->getElementAttribute('/w:document/w:body/w:p[6]/w:pPr/w:numPr/w:numId', 'w:val')
+        );
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[7]'));
+    }
+
+    public function testParseNestedListWithDivAndTableContinuation(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $html = '<ul><li>play<ul><li>tic</li></ul><div><b>first</b> <i>div</i></div><div>second div</div><div><p>wrapped paragraph</p></div><table><tr><td><ol><li>cell item</li></ol></td></tr></table></li><li>after table</li></ul>';
+
+        Html::addHtml($section, $html, false, true);
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        self::assertEquals('play', $doc->getElement('/w:document/w:body/*[1]/w:r/w:t')->textContent);
+        self::assertEquals('tic', $doc->getElement('/w:document/w:body/*[2]/w:r/w:t')->textContent);
+        self::assertEquals('first', $doc->getElement('/w:document/w:body/*[3]/w:r[1]/w:t')->textContent);
+        self::assertEquals(' ', $doc->getElement('/w:document/w:body/*[3]/w:r[2]/w:t')->textContent);
+        self::assertEquals('div', $doc->getElement('/w:document/w:body/*[3]/w:r[3]/w:t')->textContent);
+        self::assertFalse($doc->elementExists('/w:document/w:body/*[3]/w:pPr/w:numPr'));
+        self::assertEquals('second div', $doc->getElement('/w:document/w:body/*[4]/w:r/w:t')->textContent);
+        self::assertFalse($doc->elementExists('/w:document/w:body/*[4]/w:pPr/w:numPr'));
+        self::assertEquals('wrapped paragraph', $doc->getElement('/w:document/w:body/*[5]/w:r/w:t')->textContent);
+        self::assertFalse($doc->elementExists('/w:document/w:body/*[5]/w:pPr/w:numPr'));
+
+        $outerNumId = $doc->getElementAttribute('/w:document/w:body/*[1]/w:pPr/w:numPr/w:numId', 'w:val');
+        self::assertTrue($doc->elementExists('/w:document/w:body/*[6][self::w:tbl]'));
+        $cellItemPath = '/w:document/w:body/*[6]/w:tr/w:tc/w:p[1]';
+        self::assertEquals('cell item', $doc->getElement($cellItemPath . '/w:r/w:t')->textContent);
+        self::assertEquals('0', $doc->getElementAttribute($cellItemPath . '/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertNotEquals($outerNumId, $doc->getElementAttribute($cellItemPath . '/w:pPr/w:numPr/w:numId', 'w:val'));
+        self::assertFalse($doc->elementExists('/w:document/w:body/*[6]/w:tr/w:tc/w:p[2]'));
+
+        self::assertEquals('after table', $doc->getElement('/w:document/w:body/*[7]/w:r/w:t')->textContent);
+        self::assertEquals('0', $doc->getElementAttribute('/w:document/w:body/*[7]/w:pPr/w:numPr/w:ilvl', 'w:val'));
+        self::assertEquals($outerNumId, $doc->getElementAttribute('/w:document/w:body/*[7]/w:pPr/w:numPr/w:numId', 'w:val'));
+        self::assertFalse($doc->elementExists('/w:document/w:body/w:p[7]'));
+    }
 }

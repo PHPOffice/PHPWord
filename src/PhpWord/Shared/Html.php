@@ -288,6 +288,10 @@ class Html
      */
     protected static function parseChildNodes($node, $element, $styles, $data): void
     {
+        if ('table' === $node->nodeName) {
+            unset($data['listdepth'], $styles['list']);
+        }
+
         if ('li' != $node->nodeName) {
             $cNodes = $node->childNodes;
             if (!empty($cNodes)) {
@@ -659,10 +663,84 @@ class Html
         $cNodes = $node->childNodes;
         if (!empty($cNodes)) {
             $listRun = $element->addListItemRun($data['listdepth'], $styles['list'], $styles['paragraph']);
+            $afterNestedList = false;
+            $continuationRun = null;
+
             foreach ($cNodes as $cNode) {
-                self::parseNode($cNode, $listRun, $styles, $data);
+                if ($cNode->nodeName === 'ul' || $cNode->nodeName === 'ol') {
+                    $continuationRun = null;
+                    self::parseNode($cNode, $listRun, $styles, $data);
+                    $afterNestedList = true;
+
+                    continue;
+                }
+
+                if (!$afterNestedList) {
+                    self::parseNode($cNode, $listRun, $styles, $data);
+
+                    continue;
+                }
+
+                $continuationRun = self::parseListItemContinuation($cNode, $element, $continuationRun, $styles, $data);
             }
         }
+    }
+
+    /**
+     * Parse list item content that appears after a nested list.
+     */
+    protected static function parseListItemContinuation(DOMNode $node, AbstractContainer $element, ?TextRun $continuationRun, array $styles, array $data): ?TextRun
+    {
+        if ($node->nodeType === XML_COMMENT_NODE) {
+            return $continuationRun;
+        }
+
+        if ($node->nodeName === 'style') {
+            self::parseNode($node, $element, $styles, $data);
+
+            return $continuationRun;
+        }
+
+        if ($node->nodeType === XML_TEXT_NODE && $continuationRun === null && trim((string) $node->nodeValue) === '') {
+            return null;
+        }
+
+        if (self::isListContinuationBlockNode($node)) {
+            self::parseNode($node, $element, $styles, $data);
+
+            return null;
+        }
+
+        if ($node->nodeName === 'div') {
+            self::parseNode($node, $element->addTextRun($styles['paragraph']), $styles, $data);
+
+            return null;
+        }
+
+        if ($continuationRun === null) {
+            $continuationRun = $element->addTextRun($styles['paragraph']);
+        }
+        self::parseNode($node, $continuationRun, $styles, $data);
+
+        return $continuationRun;
+    }
+
+    /**
+     * Checks whether a continuation node inside a list item creates its own block element.
+     */
+    protected static function isListContinuationBlockNode(DOMNode $node): bool
+    {
+        if ($node->nodeType !== XML_ELEMENT_NODE) {
+            return false;
+        }
+
+        if (in_array($node->nodeName, ['p', 'table', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'input'], true)) {
+            return true;
+        }
+
+        $blockNodes = self::$xpath->query('.//table|.//p|.//ul|.//ol|.//h1|.//h2|.//h3|.//h4|.//h5|.//h6|.//hr|.//input', $node);
+
+        return $blockNodes !== false && $blockNodes->length > 0;
     }
 
     /**
