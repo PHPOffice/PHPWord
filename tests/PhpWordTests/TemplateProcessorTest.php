@@ -1478,6 +1478,90 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * Macros that Word has split are found with the characters that are set after the template is loaded.
+     *
+     * @covers ::setMacroChars
+     * @covers ::setMacroClosingChars
+     * @covers ::setMacroOpeningChars
+     *
+     * @dataProvider providerMacroChars
+     */
+    public function testSetMacroCharsJoinsSplitMacros(string $openingChars, string $closingChars): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $containers = ['header' => $section->addHeader(), 'body' => $section, 'footer' => $section->addFooter()];
+        foreach ($containers as $name => $container) {
+            $textRun = $container->addTextRun();
+            foreach (array_merge(str_split($openingChars), [$name], str_split($closingChars)) as $text) {
+                $textRun->addText($text, ['bold' => true]);
+            }
+        }
+        $testFileName = (string) tempnam(Settings::getTempDir(), 'PHPWordTemplate');
+        IOFactory::createWriter($phpWord, 'Word2007')->save($testFileName);
+        $templateProcessor = $this->getTemplateProcessor($testFileName);
+        unlink($testFileName);
+
+        $templateProcessor->setMacroOpeningChars($openingChars);
+        $templateProcessor->setMacroClosingChars($closingChars);
+
+        self::assertEqualsCanonicalizing(['header', 'body', 'footer'], $templateProcessor->getVariables());
+    }
+
+    public static function providerMacroChars(): iterable
+    {
+        yield ['{{', '}}'];
+        yield ['{#', '#}'];
+        yield ['[', ']'];
+    }
+
+    /**
+     * @covers ::setMacroChars
+     *
+     * @see https://github.com/PHPOffice/PHPWord/issues/2412
+     */
+    public function testSetMacroCharsKeepsTextAroundSplitMacro(): void
+    {
+        $templateProcessor = new TestableTemplateProcesor(
+            '<w:p><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>demande du [</w:t></w:r>'
+            . '<w:proofErr w:type="spellStart"/><w:r w:rsidR="10F8EA5E"><w:rPr><w:sz w:val="16"/></w:rPr><w:t>dateSoumis</w:t></w:r><w:proofErr w:type="spellEnd"/>'
+            . '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve">] et </w:t></w:r>'
+            . '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>vous</w:t></w:r></w:p>'
+        );
+        $templateProcessor->setMacroChars('[', ']');
+        $templateProcessor->setValue('dateSoumis', '12/12/2026');
+
+        self::assertSame(
+            '<w:p><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t xml:space="preserve">demande du 12/12/2026 et </w:t></w:r>'
+            . '<w:proofErr w:type="spellStart"/><w:proofErr w:type="spellEnd"/>'
+            . '<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:t>vous</w:t></w:r></w:p>',
+            $templateProcessor->getMainPart()
+        );
+    }
+
+    /**
+     * @covers ::setMacroChars
+     *
+     * @dataProvider providerTextInMacroChars
+     */
+    public function testSetMacroCharsDoesNotChangeOtherText(string $xml): void
+    {
+        $templateProcessor = new TestableTemplateProcesor($xml);
+        $templateProcessor->setMacroChars('[', ']');
+
+        self::assertSame($xml, $templateProcessor->getMainPart());
+    }
+
+    public static function providerTextInMacroChars(): iterable
+    {
+        yield 'other formatting' => ['<w:p><w:r><w:t>[0, 10</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>3</w:t></w:r><w:r><w:t>]</w:t></w:r></w:p>'];
+        yield 'link' => ['<w:p><w:r><w:t>[</w:t></w:r><w:hyperlink r:id="rId1"><w:r><w:t>a</w:t></w:r></w:hyperlink><w:r><w:t>]</w:t></w:r></w:p>'];
+        yield 'tab' => ['<w:p><w:r><w:t>[a</w:t></w:r><w:r><w:tab/><w:t>b]</w:t></w:r></w:p>'];
+        yield 'bookmark' => ['<w:p><w:r><w:t>[</w:t></w:r><w:bookmarkStart w:id="0" w:name="a"/><w:r><w:t>a</w:t></w:r><w:bookmarkEnd w:id="0"/><w:r><w:t>]</w:t></w:r></w:p>'];
+        yield 'not a macro' => ['<w:p><w:r><w:t>a ]</w:t></w:r><w:r><w:t>b [</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r><w:r><w:t>]</w:t></w:r></w:p>'];
+    }
+
+    /**
      * @covers ::getMainPartName
      */
     public function testMainPartNameDetection(): void
