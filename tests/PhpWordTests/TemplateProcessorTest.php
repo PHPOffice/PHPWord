@@ -1257,6 +1257,28 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
     /**
      * @covers ::cloneBlock
      */
+    public function testCloneBlockInLargeDocument(): void
+    {
+        $filler = str_repeat('<w:p><w:pPr><w:jc w:val="left"/></w:pPr><w:r><w:t>Lorem ipsum dolor sit amet</w:t></w:r></w:p>', 5000);
+        $mainPart = '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<w:p><w:r><w:t>${CLONEME}</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>${variable}</w:t></w:r></w:p>%s'
+            . '<w:p><w:r><w:t>${/CLONEME}</w:t></w:r></w:p>%s';
+
+        // Large block
+        $templateProcessor = new TestableTemplateProcesor(sprintf($mainPart, $filler, ''));
+        self::assertNotNull($templateProcessor->cloneBlock('CLONEME', 2, true, true));
+        self::assertEquals(['variable#1', 'variable#2'], $templateProcessor->getVariables());
+
+        // Large content after the block
+        $templateProcessor = new TestableTemplateProcesor(sprintf($mainPart, '', $filler));
+        self::assertNotNull($templateProcessor->cloneBlock('CLONEME', 2, true, true));
+        self::assertEquals(['variable#1', 'variable#2'], $templateProcessor->getVariables());
+    }
+
+    /**
+     * @covers ::cloneBlock
+     */
     public function testCloneBlockWithCustomMacro(): void
     {
         $mainPart = '<?xml version="1.0" encoding="UTF-8"?>
