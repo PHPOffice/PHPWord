@@ -178,6 +178,50 @@ class ChartTest extends \PHPUnit\Framework\TestCase
         self::assertEquals('C<D>', $doc->getElement($element)->nodeValue);
     }
 
+    /**
+     * Chart title, series name and axis titles must honor output escaping too,
+     * not just the category/value data points. Characters such as &, < and >
+     * otherwise produce a corrupt chart part that Word cannot open.
+     */
+    public function testChartTitleSeriesNameAndAxisTitlesEscapingEnabled(): void
+    {
+        Settings::setOutputEscapingEnabled(true);
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $style = [
+            'width' => 5000000,
+            'height' => 5000000,
+            'title' => 'Revenue R&D <2024>',
+            'categoryAxisTitle' => 'Months & Weeks',
+            'valueAxisTitle' => 'P&L <USD>',
+        ];
+        $categories = ['A', 'B', 'C'];
+        $values = [1, 2, 3];
+        $section->addChart('bar', $categories, $values, $style, 'Net & Gross <series>');
+
+        // getDocument() loads the generated XML through DOM; a non-escaped value
+        // would make the chart part malformed and fail to load here.
+        $doc = TestHelperDOCX::getDocument($phpWord);
+        $doc->setDefaultFile('word/charts/chart1.xml');
+
+        self::assertEquals(
+            'Revenue R&D <2024>',
+            $doc->getElement('/c:chartSpace/c:chart/c:title/c:tx/c:rich/a:p/a:r/a:t')->nodeValue
+        );
+        self::assertEquals(
+            'Net & Gross <series>',
+            $doc->getElement('/c:chartSpace/c:chart/c:plotArea/c:barChart/c:ser/c:tx/c:strRef/c:strCache/c:pt/c:v')->nodeValue
+        );
+        self::assertEquals(
+            'Months & Weeks',
+            $doc->getElement('/c:chartSpace/c:chart/c:plotArea/c:catAx/c:title/c:tx/c:rich/a:p/a:r/a:t')->nodeValue
+        );
+        self::assertEquals(
+            'P&L <USD>',
+            $doc->getElement('/c:chartSpace/c:chart/c:plotArea/c:valAx/c:title/c:tx/c:rich/a:p/a:r/a:t')->nodeValue
+        );
+    }
+
     public function testValueAxisTitle(): void
     {
         $phpWord = new PhpWord();
