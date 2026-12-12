@@ -19,6 +19,7 @@
 namespace PhpOffice\PhpWord\Writer\Word2007\Part;
 
 use PhpOffice\PhpWord\Element\Chart as ChartElement;
+use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\Shared\XMLWriter;
 
 /**
@@ -140,7 +141,9 @@ class Chart extends AbstractPart
                 <a:lstStyle/>
                 <a:p>
                 <a:pPr>
-                <a:defRPr/></a:pPr><a:r><a:rPr/><a:t>' . $title . '</a:t></a:r>
+                <a:defRPr/></a:pPr><a:r><a:rPr/><a:t>');
+            $this->writeEscapableText($xmlWriter, $title);
+            $xmlWriter->writeRaw('</a:t></a:r>
                 <a:endParaRPr/>
                 </a:p>');
             $xmlWriter->endElement(); // c:rich
@@ -237,7 +240,7 @@ class Chart extends AbstractPart
                 $xmlWriter->startElement('c:pt');
                 $xmlWriter->writeAttribute('idx', 0);
                 $xmlWriter->startElement('c:v');
-                $xmlWriter->writeRaw($seriesItem['name']);
+                $this->writeEscapableText($xmlWriter, $seriesItem['name']);
                 $xmlWriter->endElement(); // c:v
                 $xmlWriter->endElement(); // c:pt
                 $xmlWriter->endElement(); // c:strCache
@@ -314,13 +317,9 @@ class Chart extends AbstractPart
         foreach ($values as $value) {
             $xmlWriter->startElement('c:pt');
             $xmlWriter->writeAttribute('idx', $index);
-            if (\PhpOffice\PhpWord\Settings::isOutputEscapingEnabled()) {
-                $xmlWriter->writeElement('c:v', $value);
-            } else {
-                $xmlWriter->startElement('c:v');
-                $xmlWriter->writeRaw($value);
-                $xmlWriter->endElement(); // c:v
-            }
+            $xmlWriter->startElement('c:v');
+            $this->writeEscapableText($xmlWriter, $value);
+            $xmlWriter->endElement(); // c:v
             $xmlWriter->endElement(); // c:pt
             ++$index;
         }
@@ -429,7 +428,7 @@ class Chart extends AbstractPart
         $xmlWriter->writeElementBlock('a:rPr', 'lang', 'en-US');
 
         $xmlWriter->startElement('a:t');
-        $xmlWriter->writeRaw($title);
+        $this->writeEscapableText($xmlWriter, $title);
         $xmlWriter->endElement(); //end a:t
 
         $xmlWriter->endElement(); // end a:r
@@ -438,5 +437,29 @@ class Chart extends AbstractPart
         $xmlWriter->endElement(); // end c:tx
         $xmlWriter->writeElementBlock('c:overlay', 'val', '0');
         $xmlWriter->endElement(); // end c:title
+    }
+
+    /**
+     * Write chart text (title, series name, axis title, value), escaping it
+     * according to Settings::isOutputEscapingEnabled().
+     *
+     * When output escaping is disabled (the historical default) the value is
+     * written as-is and callers are expected to pre-escape it. When enabled it
+     * is escaped, so that text containing characters such as &, < or > produces
+     * valid OOXML instead of a corrupt chart part.
+     *
+     * @param null|float|int|string $content
+     */
+    private function writeEscapableText(XMLWriter $xmlWriter, $content): void
+    {
+        if ($content === null) {
+            return;
+        }
+
+        if (Settings::isOutputEscapingEnabled()) {
+            $xmlWriter->text((string) $content);
+        } else {
+            $xmlWriter->writeRaw((string) $content);
+        }
     }
 }
