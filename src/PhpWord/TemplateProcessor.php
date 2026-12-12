@@ -1088,6 +1088,78 @@ class TemplateProcessor
     }
 
     /**
+     * Join the runs that Word has split a macro into, in all document parts.
+     */
+    private function joinMacroRuns(): void
+    {
+        $this->tempDocumentHeaders = array_map([$this, 'joinMacroRunsForPart'], $this->tempDocumentHeaders);
+        $this->tempDocumentMainPart = $this->joinMacroRunsForPart((string) $this->tempDocumentMainPart);
+        $this->tempDocumentFooters = array_map([$this, 'joinMacroRunsForPart'], $this->tempDocumentFooters);
+    }
+
+    /**
+     * Join the runs that Word has split a macro into.
+     *
+     * Only neighbouring runs with the same formatting are joined, so any other text looks the same as before.
+     */
+    private function joinMacroRunsForPart(string $documentPart): string
+    {
+        $start = '<w:r(?: [^>]*)?>';
+        $properties = '<w:rPr\/>|<w:rPr>(?:(?!<\/?w:rPr>).)*+<\/w:rPr>';
+        $text = '<w:t( xml:space="preserve")?>([^<]*)<\/w:t><\/w:r>((?:<w:proofErr [^>]*>)*)';
+
+        $joinedPart = preg_replace_callback(
+            "/$start(?<properties>(?:$properties)?)(?:<w:lastRenderedPageBreak\\/>)?$text(?:$start\\k<properties>$text)++/s",
+            function ($match) use ($text) {
+                preg_match_all("/(.*?)$text/s", $match[0], $runs, PREG_SET_ORDER);
+
+                return $this->joinRunsWithSameFormatting($runs);
+            },
+            $documentPart
+        );
+
+        return $joinedPart ?? $documentPart;
+    }
+
+    /**
+     * @param string[][] $runs XML, start, space attribute, text and proofing marks of each run
+     */
+    private function joinRunsWithSameFormatting(array $runs): string
+    {
+        $texts = [];
+        foreach ($runs as [, , $preserveSpace, $text]) {
+            // Word ignores the spaces around a text without xml:space="preserve"
+            $texts[] = $preserveSpace === '' ? trim($text, " \t\r\n") : $text;
+        }
+
+        $openingChars = preg_quote(self::$macroOpeningChars, '/');
+        $closingChars = preg_quote(self::$macroClosingChars, '/');
+        $macro = "/$openingChars(?:(?!$openingChars|$closingChars).)*+$closingChars/s";
+        preg_match_all($macro, implode('', $texts), $macros, PREG_OFFSET_CAPTURE);
+
+        $xml = [];
+        $offset = 0;
+        $joinedStart = $joinedText = $joinedProofErrors = '';
+        foreach ($runs as $index => [$runXml, $runStart, , , $proofErrors]) {
+            while ($macros[0] && $macros[0][0][1] + strlen($macros[0][0][0]) <= $offset) {
+                array_shift($macros[0]);
+            }
+            if ($macros[0] && $macros[0][0][1] < $offset) {
+                // The run starts inside a macro: add its text to the run before
+                $joinedText .= $texts[$index];
+                $joinedProofErrors .= $proofErrors;
+                $xml[count($xml) - 1] = "$joinedStart<w:t xml:space=\"preserve\">$joinedText</w:t></w:r>$joinedProofErrors";
+            } else {
+                $xml[] = $runXml;
+                [$joinedStart, $joinedText, $joinedProofErrors] = [$runStart, $texts[$index], $proofErrors];
+            }
+            $offset += strlen($texts[$index]);
+        }
+
+        return implode('', $xml);
+    }
+
+    /**
      * Find and replace macros in the given XML section.
      *
      * @param array<string>|string $search
@@ -1496,17 +1568,20 @@ class TemplateProcessor
     public function setMacroOpeningChars(string $macroOpeningChars): void
     {
         self::$macroOpeningChars = $macroOpeningChars;
+        $this->joinMacroRuns();
     }
 
     public function setMacroClosingChars(string $macroClosingChars): void
     {
         self::$macroClosingChars = $macroClosingChars;
+        $this->joinMacroRuns();
     }
 
     public function setMacroChars(string $macroOpeningChars, string $macroClosingChars): void
     {
         self::$macroOpeningChars = $macroOpeningChars;
         self::$macroClosingChars = $macroClosingChars;
+        $this->joinMacroRuns();
     }
 
     public function getTempDocumentFilename(): string
