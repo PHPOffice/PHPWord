@@ -86,6 +86,9 @@ class TCPDFTest extends \PHPUnit\Framework\TestCase
         self::assertStringContainsString('<div style="page: page2; page-break-before:always;">', $content);
     }
 
+    /** @var int */
+    protected static $matchesVersion = 70200;
+
     /**
      * @runInSeparateProcess
      *
@@ -94,7 +97,11 @@ class TCPDFTest extends \PHPUnit\Framework\TestCase
     public function testExceptionRatherThanDie(): void
     {
         $this->expectException(Exception::class);
-        $this->expectExceptionMessageMatches('/Could not include font definition file|unable to read file/');
+        if (PHP_VERSION_ID < self::$matchesVersion) {
+            $this->expectExceptionMessage('Could not include font definition file');
+        } else {
+            $this->expectExceptionMessageMatches('/Could not include font definition file|unable to read file/');
+        }
         $phpWord = new PhpWord();
         $section1 = $phpWord->addSection();
         $section1->addText('This is section 1.');
