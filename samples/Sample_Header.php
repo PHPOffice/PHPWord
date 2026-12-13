@@ -15,6 +15,30 @@ if ((defined('USE_AUTOLOADER') && USE_AUTOLOADER == true)
     }
 }
 
+if (!defined('K_PATH_FONTS')) {
+    $path1 = __DIR__ . '/..'
+        . '/vendor/tecnickcom/tc-lib-pdf-font';
+    $realpath1 = realpath($path1);
+    if ($realpath1 !== false) {
+        $expectedDirectory = __DIR__ . '/..' . '/tests' . '/tclibpdffonts';
+        if (!file_exists($expectedDirectory)) {
+            $expectedZip = $expectedDirectory . '.zip';
+            $z = new ZipArchive();
+            if ($z->open($expectedZip) === true) {
+                $z->extractTo($expectedDirectory);
+                $z->close();
+            }
+        }
+        $path = realpath("$expectedDirectory/fonts");
+        if ($path !== false) {
+            define(
+                'K_PATH_FONTS',
+                $path
+            );
+        }
+    }
+}
+
 use PhpOffice\PhpWord\Settings;
 
 date_default_timezone_set('UTC');

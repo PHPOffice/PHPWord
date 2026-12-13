@@ -94,7 +94,7 @@ class TCPDFTest extends \PHPUnit\Framework\TestCase
     public function testExceptionRatherThanDie(): void
     {
         $this->expectException(Exception::class);
-        $this->expectExceptionMessage('Could not include font definition file');
+        $this->expectExceptionMessageMatches('/Could not include font definition file|unable to read file/');
         $phpWord = new PhpWord();
         $section1 = $phpWord->addSection();
         $section1->addText('This is section 1.');

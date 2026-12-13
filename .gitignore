@@ -28,6 +28,7 @@ phpword.ini
 /.phpunit.cache
 /public
 tests/PhpWordTests/_files/tmp
+/tests/tclibpdffonts
 
 # used by mkdocs, zensical
 /site
