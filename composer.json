@@ -140,6 +140,13 @@
         "ext-xsl": "*",
         "ext-gd": "*"
     },
+    "config": {
+        "audit": {
+            "ignore": {
+                "PKSA-2q83-1815-s24b": "TCPDF 6 is only used in the tests, and TCPDF 7 requires PHP 8.2"
+            }
+        }
+    },
     "suggest": {
         "ext-gd": "Allows adding images from remote HTTP URLs and GD-generated images",
         "ext-xmlwriter": "Allows writing OOXML and ODF",
