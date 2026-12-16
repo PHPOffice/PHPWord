@@ -943,6 +943,39 @@ HTML;
     }
 
     /**
+     * Tests that an unordered list uses the bullet characters of the fonts it references.
+     *
+     * The Symbol and Wingdings fonts draw their bullets from the Private Use Area,
+     * so a regular bullet character is rendered as a missing glyph.
+     */
+    public function testParseUnorderedListBulletNumbering(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        $html = '<ul><li>List item 1</li><li>List item 2</li></ul>';
+        Html::addHtml($section, $html);
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        $xmlFile = 'word/numbering.xml';
+
+        // Bullet glyphs as defined by ListItem::TYPE_BULLET_FILLED.
+        $expectedLevels = [
+            1 => ["\u{F0B7}", 'Symbol'],
+            2 => ['o', 'Courier New'],
+            3 => ["\u{F0A7}", 'Wingdings'],
+        ];
+        foreach ($expectedLevels as $level => [$text, $font]) {
+            $xpath = '/w:numbering/w:abstractNum[1]/w:lvl[' . $level . ']';
+            self::assertTrue($doc->elementExists($xpath . '/w:numFmt', $xmlFile));
+            self::assertEquals('bullet', $doc->getElementAttribute($xpath . '/w:numFmt', 'w:val', $xmlFile));
+            self::assertTrue($doc->elementExists($xpath . '/w:lvlText', $xmlFile));
+            self::assertEquals($text, $doc->getElementAttribute($xpath . '/w:lvlText', 'w:val', $xmlFile));
+            self::assertTrue($doc->elementExists($xpath . '/w:rPr/w:rFonts', $xmlFile));
+            self::assertEquals($font, $doc->getElementAttribute($xpath . '/w:rPr/w:rFonts', 'w:ascii', $xmlFile));
+        }
+    }
+
+    /**
      * Tests parsing of br.
      */
     public function testParseLineBreak(): void
