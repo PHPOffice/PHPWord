@@ -681,11 +681,11 @@ class Font extends AbstractStyle
      *
      * @param string $value
      *
-     * @return Table
+     * @return self
      */
     public function setBgColor($value = null)
     {
-        $this->setShading(['fill' => $value]);
+        return $this->setShading(['fill' => $value]);
     }
 
     /**
