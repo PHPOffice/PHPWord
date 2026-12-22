@@ -235,4 +235,11 @@ class FontTest extends \PHPUnit\Framework\TestCase
 
         Settings::setDefaultRtl(null);
     }
+
+    public function testSetBgColor(): void
+    {
+        $object = new Font();
+        self::assertInstanceOf(Font::class, $object->setBgColor('FF0000'));
+        self::assertEquals('FF0000', $object->getBgColor());
+    }
 }
