@@ -565,7 +565,7 @@ class Image extends AbstractElement
             $this->sourceType = self::SOURCE_ARCHIVE;
         } elseif (filter_var($this->source, FILTER_VALIDATE_URL) !== false) {
             $this->memoryImage = true;
-            if (strpos($this->source, 'https') === 0) {
+            if (strpos($this->source, 'http') === 0) {
                 $fileContent = file_get_contents($this->source);
                 $this->source = $fileContent;
                 $this->sourceType = self::SOURCE_STRING;
