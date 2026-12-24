@@ -46,7 +46,7 @@ abstract class AbstractWebServerEmbedded extends \PHPUnit\Framework\TestCase
 
                 return;
             }
-            usleep(50_000); // 50ms
+            usleep(50000); // 50ms
         }
     }
 
