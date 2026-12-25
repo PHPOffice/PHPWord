@@ -19,6 +19,7 @@
 namespace PhpOffice\PhpWordTests;
 
 use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Reader\Word2007\AbstractPart;
 use ZipArchive;
 
 /**
@@ -52,11 +53,15 @@ abstract class AbstractTestReader extends \PHPUnit\Framework\TestCase
         $zip->close();
 
         $phpWord = new PhpWord();
+        $styleNames = [];
         foreach ($this->parts as $partName => $part) {
             if (array_key_exists($partName, $partXmls)) {
                 $className = $this->parts[$partName]['class'];
+                /** @var AbstractPart $reader */
                 $reader = new $className($file, "{$partName}.xml");
+                $reader->setStyleNames($styleNames);
                 $reader->read($phpWord);
+                $styleNames = $reader->getStyleNames();
             }
         }
         unlink($file);

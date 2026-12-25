@@ -83,6 +83,13 @@ abstract class AbstractPart
     protected $commentRefs = [];
 
     /**
+     * Paragraph style names indexed by styleId.
+     *
+     * @var array<string, string>
+     */
+    protected $styleNames = [];
+
+    /**
      * Image Loading.
      *
      * @var bool
@@ -146,6 +153,28 @@ abstract class AbstractPart
     public function setCommentReferences(array $commentRefs): self
     {
         $this->commentRefs = $commentRefs;
+
+        return $this;
+    }
+
+    /**
+     * Get paragraph style names indexed by styleId.
+     *
+     * @return array<string, string>
+     */
+    public function getStyleNames(): array
+    {
+        return $this->styleNames;
+    }
+
+    /**
+     * Set paragraph style names indexed by styleId.
+     *
+     * @param array<string, string> $styleNames
+     */
+    public function setStyleNames(array $styleNames): self
+    {
+        $this->styleNames = $styleNames;
 
         return $this;
     }
@@ -432,22 +461,32 @@ abstract class AbstractPart
     }
 
     /**
-     * Returns the depth of the Heading, returns 0 for a Title.
-     *
-     * @return null|number
+     * Parse heading depth from a style name, returning 0 for Title or null if not a heading/title.
      */
-    private function getHeadingDepth(?array $paragraphStyle = null)
+    protected function parseHeadingDepth(string $styleName): ?int
+    {
+        if (strtolower($styleName) === 'title') {
+            return 0;
+        }
+
+        $headingMatches = [];
+        if (preg_match('/Heading\s*(\d)/i', $styleName, $headingMatches) === 1) {
+            return (int) $headingMatches[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns the depth of the Heading, returns 0 for a Title.
+     */
+    private function getHeadingDepth(?array $paragraphStyle = null): ?int
     {
         if (is_array($paragraphStyle) && isset($paragraphStyle['styleName'])) {
-            if ('Title' === $paragraphStyle['styleName']) {
-                return 0;
-            }
+            $styleId = $paragraphStyle['styleName'];
+            $styleName = $this->styleNames[$styleId] ?? $styleId;
 
-            $headingMatches = [];
-            preg_match('/Heading(\d)/', $paragraphStyle['styleName'], $headingMatches);
-            if (!empty($headingMatches)) {
-                return $headingMatches[1];
-            }
+            return $this->parseHeadingDepth($styleName);
         }
 
         return null;

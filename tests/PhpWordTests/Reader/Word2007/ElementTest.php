@@ -22,6 +22,7 @@ use PhpOffice\PhpWord\ComplexType\RubyProperties;
 use PhpOffice\PhpWord\Element\Ruby;
 use PhpOffice\PhpWord\Element\Text;
 use PhpOffice\PhpWord\Element\TrackChange;
+use PhpOffice\PhpWord\Style;
 use PhpOffice\PhpWord\Style\Font;
 use PhpOffice\PhpWordTests\AbstractTestReader;
 
@@ -698,5 +699,137 @@ class ElementTest extends AbstractTestReader
         /** @var \PhpOffice\PhpWord\Element\Title $title */
         $title = $elements[0];
         self::assertSame('', $title->getText());
+    }
+
+    /**
+     * Test reading localized Title and Heading styles whose styleId differs from w:name.
+     */
+    public function testReadLocalizedTitleAndHeadingStyles(): void
+    {
+        Style::resetStyles();
+
+        $stylesXml = '<w:style w:type="paragraph" w:styleId="Titel">
+            <w:name w:val="Title"/>
+            <w:rPr>
+                <w:i/>
+            </w:rPr>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="Titolo1">
+            <w:name w:val="heading 1"/>
+            <w:rPr>
+                <w:b/>
+            </w:rPr>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="berschrift2">
+            <w:name w:val="heading 2"/>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="3">
+            <w:name w:val="heading 3"/>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="Heading1Custom">
+            <w:name w:val="Body Text"/>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="Subtitle">
+            <w:name w:val="Subtitle"/>
+        </w:style>';
+
+        $documentXml = '<w:p>
+            <w:pPr>
+                <w:pStyle w:val="Titel"/>
+            </w:pPr>
+            <w:r>
+                <w:t>Mein Titel</w:t>
+            </w:r>
+        </w:p>
+        <w:p>
+            <w:pPr>
+                <w:pStyle w:val="Titolo1"/>
+            </w:pPr>
+            <w:r>
+                <w:t>Capitolo 1</w:t>
+            </w:r>
+        </w:p>
+        <w:p>
+            <w:pPr>
+                <w:pStyle w:val="berschrift2"/>
+            </w:pPr>
+            <w:r>
+                <w:t>Abschnitt 1.1</w:t>
+            </w:r>
+        </w:p>
+        <w:p>
+            <w:pPr>
+                <w:pStyle w:val="3"/>
+            </w:pPr>
+            <w:r>
+                <w:t>第三节</w:t>
+            </w:r>
+        </w:p>
+        <w:p>
+            <w:pPr>
+                <w:pStyle w:val="Titolo1"/>
+            </w:pPr>
+            <w:r>
+                <w:t>Capitolo </w:t>
+            </w:r>
+            <w:r>
+                <w:rPr>
+                    <w:b/>
+                </w:rPr>
+                <w:t>formattato</w:t>
+            </w:r>
+        </w:p>
+        <w:p>
+            <w:pPr>
+                <w:pStyle w:val="Heading1Custom"/>
+            </w:pPr>
+            <w:r>
+                <w:t>Not a heading</w:t>
+            </w:r>
+        </w:p>
+        <w:p>
+            <w:pPr>
+                <w:pStyle w:val="Subtitle"/>
+            </w:pPr>
+            <w:r>
+                <w:t>Document subtitle</w:t>
+            </w:r>
+        </w:p>';
+
+        $phpWord = $this->getDocumentFromString(['styles' => $stylesXml, 'document' => $documentXml]);
+
+        self::assertSame(5, $phpWord->getTitles()->countItems());
+
+        $elements = $phpWord->getSection(0)->getElements();
+        self::assertCount(7, $elements);
+
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\Title::class, $elements[0]);
+        self::assertSame(0, $elements[0]->getDepth());
+        self::assertSame('Title', $elements[0]->getStyle());
+        self::assertSame('Mein Titel', $elements[0]->getText());
+
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\Title::class, $elements[1]);
+        self::assertSame(1, $elements[1]->getDepth());
+        self::assertSame('Heading1', $elements[1]->getStyle());
+        self::assertSame('Capitolo 1', $elements[1]->getText());
+
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\Title::class, $elements[2]);
+        self::assertSame(2, $elements[2]->getDepth());
+        self::assertSame('Heading2', $elements[2]->getStyle());
+        self::assertSame('Abschnitt 1.1', $elements[2]->getText());
+
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\Title::class, $elements[3]);
+        self::assertSame(3, $elements[3]->getDepth());
+        self::assertSame('Heading3', $elements[3]->getStyle());
+        self::assertSame('第三节', $elements[3]->getText());
+
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\Title::class, $elements[4]);
+        self::assertSame(1, $elements[4]->getDepth());
+        self::assertSame('Heading1', $elements[4]->getStyle());
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\TextRun::class, $elements[4]->getText());
+        self::assertSame('Capitolo formattato', $elements[4]->getText()->getText());
+
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\TextRun::class, $elements[5]);
+        self::assertInstanceOf(\PhpOffice\PhpWord\Element\TextRun::class, $elements[6]);
     }
 }
