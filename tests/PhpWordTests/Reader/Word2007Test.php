@@ -26,6 +26,7 @@ use PhpOffice\PhpWord\Element\Image;
 use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\Element\Text;
 use PhpOffice\PhpWord\Element\TextRun;
+use PhpOffice\PhpWord\Element\Title;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Reader\Word2007;
@@ -301,5 +302,30 @@ class Word2007Test extends \PHPUnit\Framework\TestCase
         $element = $elements[4];
         self::assertInstanceOf(Element\Numeric::class, $element);
         self::assertEquals(2, $element->getValue());
+    }
+
+    public function testLoadLocalizedTitles(): void
+    {
+        $phpWord = IOFactory::load(dirname(__DIR__, 1) . '/_files/documents/reader-styles.docx', 'Word2007');
+
+        self::assertInstanceOf(PhpWord::class, $phpWord);
+
+        /** @var Title[] $titles */
+        $titles = $phpWord->getTitles()->getItems();
+        self::assertCount(6, $titles);
+
+        self::assertSame(1, $titles[0]->getDepth());
+        self::assertSame('Heading1', $titles[0]->getStyle());
+        self::assertSame('PHP Word', $titles[0]->getText());
+
+        $expectedHeadings = ['Lists', 'Tables', 'Images', 'Objects'];
+        foreach ($expectedHeadings as $index => $expectedText) {
+            self::assertSame(2, $titles[$index + 1]->getDepth());
+            self::assertSame('Heading2', $titles[$index + 1]->getStyle());
+            self::assertSame($expectedText, $titles[$index + 1]->getText());
+        }
+
+        self::assertSame(2, $titles[5]->getDepth());
+        self::assertSame('Heading2', $titles[5]->getStyle());
     }
 }

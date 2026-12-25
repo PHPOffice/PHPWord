@@ -47,6 +47,7 @@ class Word2007 extends AbstractReader implements ReaderInterface
         $phpWord = new PhpWord();
         $relationships = $this->readRelationships($docFile);
         $commentRefs = [];
+        $styleNames = [];
 
         $steps = [
             [
@@ -87,8 +88,9 @@ class Word2007 extends AbstractReader implements ReaderInterface
                 if (isset($stepItems[$relType])) {
                     $partName = $stepItems[$relType];
                     $xmlFile = $relItem['target'];
-                    $part = $this->readPart($phpWord, $relationships, $commentRefs, $partName, $docFile, $xmlFile);
+                    $part = $this->readPart($phpWord, $relationships, $commentRefs, $styleNames, $partName, $docFile, $xmlFile);
                     $commentRefs = $part->getCommentReferences();
+                    $styleNames = $part->getStyleNames();
                 }
             }
         }
@@ -100,8 +102,9 @@ class Word2007 extends AbstractReader implements ReaderInterface
      * Read document part.
      *
      * @param array<string, array<string, null|AbstractElement>> $commentRefs
+     * @param array<string, string> $styleNames
      */
-    private function readPart(PhpWord $phpWord, array $relationships, array $commentRefs, string $partName, string $docFile, string $xmlFile): AbstractPart
+    private function readPart(PhpWord $phpWord, array $relationships, array $commentRefs, array $styleNames, string $partName, string $docFile, string $xmlFile): AbstractPart
     {
         $partClass = "PhpOffice\\PhpWord\\Reader\\Word2007\\{$partName}";
         if (!class_exists($partClass)) {
@@ -113,6 +116,7 @@ class Word2007 extends AbstractReader implements ReaderInterface
         $part->setImageLoading($this->hasImageLoading());
         $part->setRels($relationships);
         $part->setCommentReferences($commentRefs);
+        $part->setStyleNames($styleNames);
         $part->read($phpWord);
 
         return $part;

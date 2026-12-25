@@ -68,21 +68,22 @@ class Styles extends AbstractPart
         if ($nodes->length > 0) {
             foreach ($nodes as $node) {
                 $type = $xmlReader->getAttribute('w:type', $node);
+                $styleId = $xmlReader->getAttribute('w:styleId', $node);
                 $name = $xmlReader->getAttribute('w:val', $node, 'w:name');
                 if (null === $name) {
-                    $name = $xmlReader->getAttribute('w:styleId', $node);
+                    $name = $styleId;
                 }
-                $headingMatches = [];
-                preg_match('/Heading\s*(\d)/i', $name, $headingMatches);
                 // $default = ($xmlReader->getAttribute('w:default', $node) == 1);
                 switch ($type) {
                     case 'paragraph':
+                        if (null !== $styleId && null !== $name) {
+                            $this->styleNames[$styleId] = $name;
+                        }
                         $paragraphStyle = $this->readParagraphStyle($xmlReader, $node);
                         $fontStyle = $this->readFontStyle($xmlReader, $node);
-                        if (!empty($headingMatches)) {
-                            $phpWord->addTitleStyle($headingMatches[1], $fontStyle, $paragraphStyle);
-                        } elseif (strtolower($name) === 'title') {
-                            $phpWord->addTitleStyle(0, $fontStyle, $paragraphStyle);
+                        $headingDepth = null !== $name ? $this->parseHeadingDepth($name) : null;
+                        if (null !== $headingDepth) {
+                            $phpWord->addTitleStyle($headingDepth, $fontStyle, $paragraphStyle);
                         } else {
                             if (empty($fontStyle)) {
                                 if (is_array($paragraphStyle)) {
