@@ -134,6 +134,14 @@ class ConverterTest extends \PHPUnit\Framework\TestCase
         self::assertEquals(120, Converter::cssToPoint('10pc'));
         self::assertEqualsWithDelta(28.346457, Converter::cssToPoint('10mm'), 0.000001);
         self::assertEqualsWithDelta(283.464567, Converter::cssToPoint('10cm'), 0.000001);
+        self::assertEquals(-36, Converter::cssToPoint('-0.5in'));
+        self::assertEquals(-10, Converter::cssToPoint('-10pt'));
+        self::assertEquals(2, Converter::cssToPoint('+2pt'));
+        self::assertEquals(12, Converter::cssToPoint('12PT'));
+        self::assertEquals(72, Converter::cssToPoint('1IN'));
+        self::assertEquals(36, Converter::cssToPoint('.5in'));
+        self::assertNull(Converter::cssToPoint('pt'));
+        self::assertEquals(-200, Converter::cssToTwip('-10pt'));
         self::assertEquals(40, Converter::cssToPixel('30pt'));
         self::assertEquals(1.27, Converter::cssToCm('36pt'));
         self::assertEquals(127000, Converter::cssToEmu('10pt'));

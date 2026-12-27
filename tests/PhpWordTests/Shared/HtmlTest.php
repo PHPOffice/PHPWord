@@ -440,6 +440,35 @@ class HtmlTest extends AbstractWebServerEmbedded
     }
 
     /**
+     * Test negative text-indent style, which is a hanging indent.
+     */
+    public function testParseNegativeTextIndent(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        Html::addHtml($section, '<p style="text-indent: -0.5in;">test</p>');
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        self::assertTrue($doc->elementExists('/w:document/w:body/w:p/w:pPr/w:ind'));
+        self::assertEquals(720, $doc->getElementAttribute('/w:document/w:body/w:p/w:pPr/w:ind', 'w:hanging'));
+        self::assertEquals(0, $doc->getElementAttribute('/w:document/w:body/w:p/w:pPr/w:ind', 'w:firstLine'));
+    }
+
+    /**
+     * Test that a negative margin does not give a negative space before or after a paragraph.
+     */
+    public function testParseNegativeMargin(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        Html::addHtml($section, '<p style="margin-top: -10pt; margin-bottom: 10pt;">test</p>');
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+        self::assertEquals(0, $doc->getElementAttribute('/w:document/w:body/w:p/w:pPr/w:spacing', 'w:before'));
+        self::assertEquals(200, $doc->getElementAttribute('/w:document/w:body/w:p/w:pPr/w:spacing', 'w:after'));
+    }
+
+    /**
      * Test text-align style.
      */
     public function testParseTextAlign(): void
@@ -1221,6 +1250,20 @@ HTML;
 
         self::assertTrue($doc->elementExists('/w:document/w:body/w:p/w:r/w:rPr/w:spacing'));
         self::assertEquals(150 * 15, $doc->getElement('/w:document/w:body/w:p/w:r/w:rPr/w:spacing')->getAttribute('w:val'));
+    }
+
+    /**
+     * Tests parsing negative letter spacing (condensed text).
+     */
+    public function testParseNegativeLetterSpacing(): void
+    {
+        $phpWord = new PhpWord();
+        $section = $phpWord->addSection();
+        Html::addHtml($section, '<p style="letter-spacing: -1pt">Condensed text.</p>');
+
+        $doc = TestHelperDOCX::getDocument($phpWord, 'Word2007');
+
+        self::assertEquals(-20, $doc->getElement('/w:document/w:body/w:p/w:r/w:rPr/w:spacing')->getAttribute('w:val'));
     }
 
     /**

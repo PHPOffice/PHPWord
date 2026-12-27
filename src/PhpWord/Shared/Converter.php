@@ -383,9 +383,9 @@ class Converter
             return 0;
         }
         $matches = [];
-        if (preg_match('/^[+-]?([0-9]+\.?[0-9]*)?(px|em|ex|%|in|cm|mm|pt|pc)$/i', $value, $matches)) {
-            $size = $matches[1];
-            $unit = $matches[2];
+        if (preg_match('/^([+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+))(px|em|ex|%|in|cm|mm|pt|pc)$/i', $value, $matches)) {
+            $size = (float) $matches[1];
+            $unit = strtolower($matches[2]);
 
             switch ($unit) {
                 case 'pt':

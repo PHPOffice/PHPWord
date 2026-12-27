@@ -764,7 +764,14 @@ class Html
 
                     break;
                 case 'text-indent':
-                    $styles['indentation']['firstLine'] = Converter::cssToTwip($value);
+                    // Word has no negative first line indent: a negative text-indent is a hanging indent
+                    $indent = Converter::cssToTwip($value);
+                    if ($indent < 0) {
+                        $styles['indentation']['firstLine'] = 0;
+                        $styles['indentation']['hanging'] = -$indent;
+                    } else {
+                        $styles['indentation']['firstLine'] = $indent;
+                    }
 
                     break;
                 case 'font-weight':
@@ -792,19 +799,20 @@ class Html
 
                     break;
                 case 'margin':
-                    $value = Converter::cssToTwip($value);
+                    // Word has no negative space before or after a paragraph
+                    $value = max(0, Converter::cssToTwip($value));
                     $styles['spaceBefore'] = $value;
                     $styles['spaceAfter'] = $value;
 
                     break;
                 case 'margin-top':
                     // BC change: up to ver. 0.17.0 incorrectly converted to points - Converter::cssToPoint($value)
-                    $styles['spaceBefore'] = Converter::cssToTwip($value);
+                    $styles['spaceBefore'] = max(0, Converter::cssToTwip($value));
 
                     break;
                 case 'margin-bottom':
                     // BC change: up to ver. 0.17.0 incorrectly converted to points - Converter::cssToPoint($value)
-                    $styles['spaceAfter'] = Converter::cssToTwip($value);
+                    $styles['spaceAfter'] = max(0, Converter::cssToTwip($value));
 
                     break;
 
@@ -829,33 +837,33 @@ class Html
                         $valueLeft = $paddingArr[3];
                     }
                     if ($valueTop !== null) {
-                        $styles['paddingTop'] = Converter::cssToTwip($valueTop);
+                        $styles['paddingTop'] = max(0, Converter::cssToTwip($valueTop));
                     }
                     if ($valueRight !== null) {
-                        $styles['paddingRight'] = Converter::cssToTwip($valueRight);
+                        $styles['paddingRight'] = max(0, Converter::cssToTwip($valueRight));
                     }
                     if ($valueBottom !== null) {
-                        $styles['paddingBottom'] = Converter::cssToTwip($valueBottom);
+                        $styles['paddingBottom'] = max(0, Converter::cssToTwip($valueBottom));
                     }
                     if ($valueLeft !== null) {
-                        $styles['paddingLeft'] = Converter::cssToTwip($valueLeft);
+                        $styles['paddingLeft'] = max(0, Converter::cssToTwip($valueLeft));
                     }
 
                     break;
                 case 'padding-top':
-                    $styles['paddingTop'] = Converter::cssToTwip($value);
+                    $styles['paddingTop'] = max(0, Converter::cssToTwip($value));
 
                     break;
                 case 'padding-right':
-                    $styles['paddingRight'] = Converter::cssToTwip($value);
+                    $styles['paddingRight'] = max(0, Converter::cssToTwip($value));
 
                     break;
                 case 'padding-bottom':
-                    $styles['paddingBottom'] = Converter::cssToTwip($value);
+                    $styles['paddingBottom'] = max(0, Converter::cssToTwip($value));
 
                     break;
                 case 'padding-left':
-                    $styles['paddingLeft'] = Converter::cssToTwip($value);
+                    $styles['paddingLeft'] = max(0, Converter::cssToTwip($value));
 
                     break;
 
