@@ -38,4 +38,9 @@ $cell = $table->addCell(200);
 $cell->getStyle()->setGridSpan(5);
 ```
 
+When exporting to HTML, a vertical merge starts with ``vMerge`` set to ``restart``.
+Set it to ``continue`` in each following row at the same grid column. Cells
+before the merge can span different numbers of columns in each row. The HTML
+writer includes the content of the continuation cells in the starting cell.
+
 See ``Sample_09_Tables.php`` for more code sample.
