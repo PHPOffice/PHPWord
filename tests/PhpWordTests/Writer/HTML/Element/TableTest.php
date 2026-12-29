@@ -203,6 +203,40 @@ class TableTest extends TestCase
         self::assertNull($cell3Style);
     }
 
+    public function testVerticalMergeStopsAtNextRestart(): void
+    {
+        $phpWord = new PhpWord();
+        $table = $phpWord->addSection()->addTable();
+        foreach (['first', 'second'] as $name) {
+            $table->addRow()->addCell(null, ['vMerge' => 'restart'])->addText($name);
+            $table->addRow()->addCell(null, ['vMerge' => 'continue']);
+        }
+
+        $xpath = new DOMXPath(Helper::getAsHTML($phpWord));
+        self::assertSame('2', Helper::getTextContent($xpath, '//tr[1]/td', 'rowspan'));
+        self::assertSame('2', Helper::getTextContent($xpath, '//tr[3]/td', 'rowspan'));
+    }
+
+    public function testVerticalMergeFollowsGridColumnAfterColspan(): void
+    {
+        $phpWord = new PhpWord();
+        $table = $phpWord->addSection()->addTable();
+        $row = $table->addRow();
+        $row->addCell(null, ['gridSpan' => 2]);
+        $row->addCell(null, ['vMerge' => 'restart'])->addText('start');
+        $row = $table->addRow();
+        $row->addCell();
+        $row->addCell()->addText('neighbor');
+        $row->addCell(null, ['vMerge' => 'continue'])->addText('continued');
+        $table->addRow()->addCell(null, ['gridSpan' => 3])->addText('footer');
+
+        $xpath = new DOMXPath(Helper::getAsHTML($phpWord));
+        self::assertSame('2', Helper::getTextContent($xpath, '//tr[1]/td[2]', 'rowspan'));
+        self::assertSame('continued', Helper::getTextContent($xpath, '//tr[1]/td[2]/p[2]'));
+        self::assertSame('neighbor', Helper::getTextContent($xpath, '//tr[2]/td[2]/p'));
+        self::assertSame('footer', Helper::getTextContent($xpath, '//tr[3]/td/p'));
+    }
+
     public function testWriteTableCellVMerge(): void
     {
         $phpWord = new PhpWord();

@@ -18,6 +18,8 @@
 
 namespace PhpOffice\PhpWord\Writer\HTML\Element;
 
+use PhpOffice\PhpWord\Element\Cell;
+use PhpOffice\PhpWord\Element\Row;
 use PhpOffice\PhpWord\Writer\HTML\Style\Table as TableStyleWriter;
 
 /**
@@ -45,13 +47,12 @@ class Table extends AbstractElement
             $content .= '<table' . $this->getTableStyle($this->element->getStyle()) . '>' . PHP_EOL;
 
             for ($i = 0; $i < $rowCount; ++$i) {
-                /** @var \PhpOffice\PhpWord\Element\Row $row Type hint */
                 $rowStyle = $rows[$i]->getStyle();
-                // $height = $row->getHeight();
                 $tblHeader = $rowStyle->isTblHeader();
                 $content .= '<tr>' . PHP_EOL;
                 $rowCells = $rows[$i]->getCells();
                 $rowCellCount = count($rowCells);
+                $gridColumn = 0;
                 for ($j = 0; $j < $rowCellCount; ++$j) {
                     $cellStyle = $rowCells[$j]->getStyle();
                     $cellStyleCss = $this->getTableStyle($cellStyle);
@@ -64,14 +65,11 @@ class Table extends AbstractElement
                         $cellFgColor = (($red * 0.299 + $green * 0.587 + $blue * 0.114) > 186) ? null : 'ffffff';
                     }
                     $cellColSpan = $cellStyle->getGridSpan();
-                    $cellRowSpan = 1;
                     $cellVMerge = $cellStyle->getVMerge();
-                    // If this is the first cell of the vertical merge, find out how many rows it spans
-                    if ($cellVMerge === 'restart') {
-                        $cellRowSpan = $this->calculateCellRowSpan($rows, $i, $j);
-                    }
                     // Ignore cells that are merged vertically with previous rows
                     if ($cellVMerge !== 'continue') {
+                        $continuations = $cellVMerge === 'restart' ? $this->getContinuations($rows, $i, $gridColumn) : [];
+                        $cellRowSpan = 1 + count($continuations);
                         $cellTag = $tblHeader ? 'th' : 'td';
                         $cellColSpanAttr = (is_numeric($cellColSpan) && ($cellColSpan > 1) ? " colspan=\"{$cellColSpan}\"" : '');
                         $cellRowSpanAttr = ($cellRowSpan > 1 ? " rowspan=\"{$cellRowSpan}\"" : '');
@@ -80,20 +78,13 @@ class Table extends AbstractElement
                         $content .= "<{$cellTag}{$cellStyleCss}{$cellColSpanAttr}{$cellRowSpanAttr}{$cellBgColorAttr}{$cellFgColorAttr}>" . PHP_EOL;
                         $writer = new Container($this->parentWriter, $rowCells[$j]);
                         $content .= $writer->write();
-                        if ($cellRowSpan > 1) {
-                            // There shouldn't be any content in the subsequent merged cells, but lets check anyway
-                            for ($k = $i + 1; $k < $rowCount; ++$k) {
-                                $kRowCells = $rows[$k]->getCells();
-                                if (isset($kRowCells[$j]) && $kRowCells[$j]->getStyle()->getVMerge() === 'continue') {
-                                    $writer = new Container($this->parentWriter, $kRowCells[$j]);
-                                    $content .= $writer->write();
-                                } else {
-                                    break;
-                                }
-                            }
+                        foreach ($continuations as $cell) {
+                            $writer = new Container($this->parentWriter, $cell);
+                            $content .= $writer->write();
                         }
                         $content .= "</{$cellTag}>" . PHP_EOL;
                     }
+                    $gridColumn += $cellColSpan ?? 1;
                 }
                 $content .= '</tr>' . PHP_EOL;
             }
@@ -127,56 +118,42 @@ class Table extends AbstractElement
     }
 
     /**
-     * Calculates cell rowspan.
+     * Use the same consecutive cells for the rowspan and the merged content.
      *
-     * @param \PhpOffice\PhpWord\Element\Row[] $rows
+     * @param Row[] $rows
+     *
+     * @return Cell[]
      */
-    private function calculateCellRowSpan(array $rows, int $rowIndex, int $colIndex): int
+    private function getContinuations(array $rows, int $rowIndex, int $gridColumn): array
     {
-        $currentRow = $rows[$rowIndex];
-        $currentRowCells = $currentRow->getCells();
-        $shiftedColIndex = 0;
-
-        foreach ($currentRowCells as $cell) {
-            if ($cell === $currentRowCells[$colIndex]) {
+        $cells = [];
+        $rowCount = count($rows);
+        for ($i = $rowIndex + 1; $i < $rowCount; ++$i) {
+            $cell = $this->getCellAtGridColumn($rows[$i], $gridColumn);
+            if ($cell === null || $cell->getStyle()->getVMerge() !== 'continue') {
                 break;
             }
-
-            $colSpan = 1;
-
-            if ($cell->getStyle()->getGridSpan() !== null) {
-                $colSpan = $cell->getStyle()->getGridSpan();
-            }
-
-            $shiftedColIndex += $colSpan;
+            $cells[] = $cell;
         }
 
-        $rowCount = count($rows);
-        $rowSpan = 1;
+        return $cells;
+    }
 
-        for ($i = $rowIndex + 1; $i < $rowCount; ++$i) {
-            $rowCells = $rows[$i]->getCells();
-            $colIndex = 0;
-
-            foreach ($rowCells as $cell) {
-                if ($colIndex === $shiftedColIndex) {
-                    if ($cell->getStyle()->getVMerge() === 'continue') {
-                        ++$rowSpan;
-                    }
-
-                    break;
-                }
-
-                $colSpan = 1;
-
-                if ($cell->getStyle()->getGridSpan() !== null) {
-                    $colSpan = $cell->getStyle()->getGridSpan();
-                }
-
-                $colIndex += $colSpan;
+    /**
+     * A colspan in a preceding cell can change the cell index between rows.
+     */
+    private function getCellAtGridColumn(Row $row, int $column): ?Cell
+    {
+        foreach ($row->getCells() as $cell) {
+            if ($column === 0) {
+                return $cell;
+            }
+            $column -= $cell->getStyle()->getGridSpan() ?? 1;
+            if ($column < 0) {
+                break;
             }
         }
 
-        return $rowSpan;
+        return null;
     }
 }
