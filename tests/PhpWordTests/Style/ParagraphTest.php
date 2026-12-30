@@ -21,6 +21,7 @@ namespace PhpOffice\PhpWordTests\Style;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\LineSpacingRule;
+use PhpOffice\PhpWord\Style\Indentation;
 use PhpOffice\PhpWord\Style\Paragraph;
 use PhpOffice\PhpWord\Style\Tab;
 use PhpOffice\PhpWordTests\TestHelperDOCX;
@@ -251,6 +252,31 @@ class ParagraphTest extends \PHPUnit\Framework\TestCase
         self::assertEquals($rand, $object->getIndentation()->getRight());
         self::assertEquals($rand, $object->getIndentation()->getHanging());
         self::assertEquals($rand2, $object->getIndentation()->getFirstLine());
+    }
+
+    public function testIndentationObject(): void
+    {
+        $indentation = new Indentation(['left' => 255.5, 'hanging' => 120]);
+
+        $object = new Paragraph();
+        self::assertSame($object, $object->setIndentation($indentation));
+        self::assertSame($indentation, $object->getIndentation());
+        self::assertEquals(255.5, $object->getIndentLeft());
+        self::assertEquals(120, $object->getHanging());
+
+        // An array updates the current indentation
+        $object->setIndentation(['left' => 300]);
+        self::assertEquals(300, $object->getIndentLeft());
+        self::assertEquals(120, $object->getHanging());
+
+        // Also as a style definition
+        $object = new Paragraph();
+        $object->setStyleByArray(['indentation' => $indentation]);
+        self::assertSame($indentation, $object->getIndentation());
+
+        // Null removes it
+        $object->setIndentation(null);
+        self::assertNull($object->getIndentation());
     }
 
     public function testIndentFirstLine(): void
