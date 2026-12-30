@@ -395,22 +395,26 @@ class Paragraph extends Border
     /**
      * Set indentation.
      *
-     * @param array{
+     * An array updates the given values of the current indentation, an Indentation replaces it and null removes it.
+     *
+     * @param null|array{
      *     left?:null|float|int|numeric-string,
      *     right?:null|float|int|numeric-string,
      *     hanging?:null|float|int|numeric-string,
      *     firstLine?:null|float|int|numeric-string
-     * } $value
+     * }|Indentation $value
      */
-    public function setIndentation(array $value = []): self
+    public function setIndentation($value = []): self
     {
-        $value = array_map(function ($indent) {
-            if (is_string($indent) || is_numeric($indent)) {
-                $indent = $this->setFloatVal($indent);
-            }
+        if (is_array($value)) {
+            $value = array_map(function ($indent) {
+                if (is_string($indent) || is_numeric($indent)) {
+                    $indent = $this->setFloatVal($indent);
+                }
 
-            return $indent;
-        }, $value);
+                return $indent;
+            }, $value);
+        }
         $this->setObjectVal($value, 'Indentation', $this->indentation);
 
         return $this;
