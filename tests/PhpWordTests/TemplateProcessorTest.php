@@ -1542,6 +1542,34 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
     /**
      * @covers ::setMacroChars
      *
+     * @dataProvider providerRunsWithWhitespace
+     */
+    public function testSetMacroCharsJoinsRunsWithWhitespaceBetweenThem(string $xml, string $expectedXml): void
+    {
+        $templateProcessor = new TestableTemplateProcesor($xml);
+        $templateProcessor->setMacroChars('[', ']');
+        $templateProcessor->setValue('name', 'John');
+
+        self::assertSame($expectedXml, $templateProcessor->getMainPart());
+    }
+
+    public static function providerRunsWithWhitespace(): iterable
+    {
+        yield 'between the runs' => [
+            "<w:p><w:r><w:t>[</w:t></w:r>\n<w:r><w:t>name</w:t></w:r>\n<w:r><w:t>]</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t xml:space=\"preserve\">John</w:t></w:r>\n\n</w:p>",
+        ];
+        yield 'between all elements' => [
+            "<w:p>\n  <w:r>\n    <w:rPr>\n      <w:b/>\n    </w:rPr>\n    <w:t>[</w:t>\n  </w:r>\n  <w:proofErr w:type=\"spellStart\"/>"
+            . "\n  <w:r\n    w:rsidR=\"10F8EA5E\">\n    <w:rPr>\n      <w:b/>\n    </w:rPr>\n    <w:t>name]</w:t>\n  </w:r>\n</w:p>",
+            "<w:p>\n  <w:r>\n    <w:rPr>\n      <w:b/>\n    </w:rPr>\n    <w:t xml:space=\"preserve\">John</w:t></w:r>"
+            . "\n  <w:proofErr w:type=\"spellStart\"/>\n  \n</w:p>",
+        ];
+    }
+
+    /**
+     * @covers ::setMacroChars
+     *
      * @dataProvider providerTextInMacroChars
      */
     public function testSetMacroCharsDoesNotChangeOtherText(string $xml): void

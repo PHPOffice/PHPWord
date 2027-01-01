@@ -1104,12 +1104,13 @@ class TemplateProcessor
      */
     private function joinMacroRunsForPart(string $documentPart): string
     {
-        $start = '<w:r(?: [^>]*)?>';
+        // There can be whitespace between the elements, for example in an indented document
+        $start = '<w:r(?:\s[^>]*)?>\s*+';
         $properties = '<w:rPr\/>|<w:rPr>(?:(?!<\/?w:rPr>).)*+<\/w:rPr>';
-        $text = '<w:t( xml:space="preserve")?>([^<]*)<\/w:t><\/w:r>((?:<w:proofErr [^>]*>)*)';
+        $text = '<w:t(\s+xml:space="preserve")?\s*>([^<]*)<\/w:t>\s*+<\/w:r>((?:\s*+<w:proofErr\s[^>]*>)*+\s*+)';
 
         $joinedPart = preg_replace_callback(
-            "/$start(?<properties>(?:$properties)?)(?:<w:lastRenderedPageBreak\\/>)?$text(?:$start\\k<properties>$text)++/s",
+            "/$start(?<properties>(?:$properties)?)(?:\\s*+<w:lastRenderedPageBreak\\/>)?\\s*+$text(?:$start\\k<properties>\\s*+$text)++/s",
             function ($match) use ($text) {
                 preg_match_all("/(.*?)$text/s", $match[0], $runs, PREG_SET_ORDER);
 
