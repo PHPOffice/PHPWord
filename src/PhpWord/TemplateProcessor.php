@@ -1455,16 +1455,17 @@ class TemplateProcessor
      */
     protected function findXmlBlockStart($offset, $blockType)
     {
-        $reverseOffset = (strlen($this->tempDocumentMainPart) - $offset) * -1;
-        // first try XML tag with attributes
-        $blockStart = strrpos($this->tempDocumentMainPart, '<' . $blockType . ' ', $reverseOffset);
-        // if not found, or if found but contains the XML tag without attribute
-        if (false === $blockStart || strrpos($this->getSlice($blockStart, $offset), '<' . $blockType . '>')) {
-            // also try XML tag without attributes
-            $blockStart = strrpos($this->tempDocumentMainPart, '<' . $blockType . '>', $reverseOffset);
+        $startTag = '<' . $blockType;
+        $length = strlen($this->tempDocumentMainPart);
+        while ($offset >= 0 && ($blockStart = strrpos($this->tempDocumentMainPart, $startTag, $offset - $length)) !== false) {
+            // The name ends here, so "<w:p>" and "<w:p w:rsidR=...>" are found, but not "<w:pPr>"
+            if (strspn($this->tempDocumentMainPart, "> \t\r\n", $blockStart + strlen($startTag), 1) === 1) {
+                return $blockStart;
+            }
+            $offset = $blockStart - 1;
         }
 
-        return ($blockStart === false) ? -1 : $blockStart;
+        return -1;
     }
 
     /**

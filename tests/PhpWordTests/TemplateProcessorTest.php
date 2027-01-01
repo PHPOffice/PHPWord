@@ -1256,6 +1256,40 @@ final class TemplateProcessorTest extends \PHPUnit\Framework\TestCase
 
     /**
      * @covers ::cloneBlock
+     * @covers ::findXmlBlockStart
+     *
+     * @dataProvider providerXmlWhitespace
+     */
+    public function testCloneBlockKeepsParagraphBeforeBlock(string $whitespace): void
+    {
+        $templateProcessor = new TestableTemplateProcesor(
+            '<w:p><w:r><w:t>Keep</w:t></w:r></w:p>'
+            . '<w:p' . $whitespace . 'w:rsidR="00112233"><w:r><w:t>${item}</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Row</w:t></w:r></w:p>'
+            . '<w:p' . $whitespace . 'w:rsidR="00112233"><w:r><w:t>${/item}</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>After</w:t></w:r></w:p>'
+        );
+        $templateProcessor->cloneBlock('item', 2);
+
+        self::assertSame(
+            '<w:p><w:r><w:t>Keep</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Row</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>Row</w:t></w:r></w:p>'
+            . '<w:p><w:r><w:t>After</w:t></w:r></w:p>',
+            $templateProcessor->getMainPart()
+        );
+    }
+
+    public static function providerXmlWhitespace(): iterable
+    {
+        yield 'space' => [' '];
+        yield 'tab' => ["\t"];
+        yield 'line feed' => ["\n  "];
+        yield 'carriage return' => ["\r\n"];
+    }
+
+    /**
+     * @covers ::cloneBlock
      */
     public function testCloneBlockInLargeDocument(): void
     {
