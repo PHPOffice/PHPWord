@@ -910,19 +910,10 @@ class TemplateProcessor
     public function cloneBlock($blockname, $clones = 1, $replace = true, $indexVariables = false, $variableReplacements = null)
     {
         $xmlBlock = null;
-        $matches = [];
-        $escapedMacroOpeningChars = self::$macroOpeningChars;
-        $escapedMacroClosingChars = self::$macroClosingChars;
-        preg_match(
-            //'/(.*((?s)<w:p\b(?:(?!<w:p\b).)*?\{{' . $blockname . '}<\/w:.*?p>))(.*)((?s)<w:p\b(?:(?!<w:p\b).)[^$]*?\{{\/' . $blockname . '}<\/w:.*?p>)/is',
-            '/(.*((?s)<w:p\b(?:(?!<w:p\b).)*?\\' . $escapedMacroOpeningChars . $blockname . $escapedMacroClosingChars . '<\/w:.*?p>))(.*)((?s)<w:p\b(?:(?!<w:p\b).)[^$]*?\\' . $escapedMacroOpeningChars . '\/' . $blockname . $escapedMacroClosingChars . '<\/w:.*?p>)/is',
-            //'/(.*((?s)<w:p\b(?:(?!<w:p\b).)*?\\'. $escapedMacroOpeningChars . $blockname . '}<\/w:.*?p>))(.*)((?s)<w:p\b(?:(?!<w:p\b).)[^$]*?\\'.$escapedMacroOpeningChars.'\/' . $blockname . '}<\/w:.*?p>)/is',
-            $this->tempDocumentMainPart,
-            $matches
-        );
+        $block = $this->findBlock((string) $blockname);
 
-        if (isset($matches[3])) {
-            $xmlBlock = $matches[3];
+        if ($block !== null) {
+            [$openingParagraph, $xmlBlock, $closingParagraph] = $block;
             if ($indexVariables) {
                 $cloned = $this->indexClonedVariables($clones, $xmlBlock);
             } elseif ($variableReplacements !== null && is_array($variableReplacements)) {
@@ -936,7 +927,7 @@ class TemplateProcessor
 
             if ($replace) {
                 $this->tempDocumentMainPart = str_replace(
-                    $matches[2] . $matches[3] . $matches[4],
+                    $openingParagraph . $xmlBlock . $closingParagraph,
                     implode('', $cloned),
                     $this->tempDocumentMainPart
                 );
@@ -1396,6 +1387,45 @@ class TemplateProcessor
     }
 
     /**
+     * Find the last block with the given name, ${blockname}...${/blockname}.
+     *
+     * Both macros have to be at the end of their text run.
+     *
+     * @return null|string[] The paragraph of the opening macro, the content of the block and the paragraph of the closing macro
+     */
+    private function findBlock(string $blockname): ?array
+    {
+        $xml = $this->tempDocumentMainPart;
+        $openingMacro = self::$macroOpeningChars . $blockname . self::$macroClosingChars . '</w:';
+        $closingMacro = self::$macroOpeningChars . '/' . $blockname . self::$macroClosingChars . '</w:';
+
+        $closingPos = strlen($xml);
+        while (($closingPos = strripos(substr($xml, 0, $closingPos), $closingMacro)) !== false) {
+            $closingStart = $this->findXmlBlockStart($closingPos, 'w:p');
+            $closingEnd = $this->findXmlBlockEnd($closingPos, 'w:p');
+            // The text in front of the closing macro is removed with it, so a "$" (another macro) is not accepted there
+            if ($closingStart < 0 || $closingEnd < 0 || strpos($this->getSlice($closingStart, $closingPos), '$') !== false) {
+                continue;
+            }
+
+            $openingPos = $closingStart;
+            while (($openingPos = strripos(substr($xml, 0, $openingPos), $openingMacro)) !== false) {
+                $openingStart = $this->findXmlBlockStart($openingPos, 'w:p');
+                $openingEnd = $this->findXmlBlockEnd($openingPos, 'w:p');
+                if ($openingStart >= 0 && $openingEnd <= $closingStart) {
+                    return [
+                        $this->getSlice($openingStart, $openingEnd),
+                        $this->getSlice($openingEnd, $closingStart),
+                        $this->getSlice($closingStart, $closingEnd),
+                    ];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Find the position of (the start of) a macro.
      *
      * Returns -1 if not found, otherwise position of opening $
@@ -1425,16 +1455,17 @@ class TemplateProcessor
      */
     protected function findXmlBlockStart($offset, $blockType)
     {
-        $reverseOffset = (strlen($this->tempDocumentMainPart) - $offset) * -1;
-        // first try XML tag with attributes
-        $blockStart = strrpos($this->tempDocumentMainPart, '<' . $blockType . ' ', $reverseOffset);
-        // if not found, or if found but contains the XML tag without attribute
-        if (false === $blockStart || strrpos($this->getSlice($blockStart, $offset), '<' . $blockType . '>')) {
-            // also try XML tag without attributes
-            $blockStart = strrpos($this->tempDocumentMainPart, '<' . $blockType . '>', $reverseOffset);
+        $startTag = '<' . $blockType;
+        $length = strlen($this->tempDocumentMainPart);
+        while ($offset >= 0 && ($blockStart = strrpos($this->tempDocumentMainPart, $startTag, $offset - $length)) !== false) {
+            // The name ends here, so "<w:p>" and "<w:p w:rsidR=...>" are found, but not "<w:pPr>"
+            if (strspn($this->tempDocumentMainPart, "> \t\r\n", $blockStart + strlen($startTag), 1) === 1) {
+                return $blockStart;
+            }
+            $offset = $blockStart - 1;
         }
 
-        return ($blockStart === false) ? -1 : $blockStart;
+        return -1;
     }
 
     /**
