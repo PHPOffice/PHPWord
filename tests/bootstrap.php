@@ -16,7 +16,8 @@
  * @license     http://www.gnu.org/licenses/lgpl.txt LGPL version 3
  */
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+require_once dirname(__DIR__) . '/vendor/autoload.php';
+require_once __DIR__ . '/boottcpdf7.php';
 
 date_default_timezone_set('UTC');
 
@@ -53,6 +54,10 @@ function phpunit10ErrorHandler(int $errno, string $errstr, string $filename, int
         if (0 === $x) {
             return true; // message suppressed - stop error handling
         }
+        // temporary - mpdf override not working for some reason
+        if (preg_match('/Function mb_\w+[(][)] is deprecated since 8[.]6/', $errstr) === 1) {
+            return true;
+        }
 
         throw new Exception("$errstr $filename $lineno");
     }
@@ -67,8 +72,13 @@ function utf8decode(string $value, string $toEncoding = 'ISO-8859-1'): string
     return $result === false ? '' : $result;
 }
 
-// @phpstan-ignore-next-line
-if (!method_exists(PHPUnit\Framework\TestCase::class, 'setOutputCallback')) {
+/** @param string $methodName */
+function methodFound($methodName): bool
+{
+    return method_exists(PHPUnit\Framework\TestCase::class, $methodName);
+}
+
+if (!methodFound('setOutputCallback')) {
     ini_set('error_reporting', (string) E_ALL);
     set_error_handler('phpunit10ErrorHandler');
 }

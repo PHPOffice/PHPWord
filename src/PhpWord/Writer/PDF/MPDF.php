@@ -34,28 +34,12 @@ class MPDF extends AbstractRenderer implements WriterInterface
     private const BODY_TAG = '<body>';
 
     /**
-     * Overridden to set the correct includefile, only needed for MPDF 5.
-     *
-     * @codeCoverageIgnore
-     */
-    public function __construct(PhpWord $phpWord)
-    {
-        if (file_exists(Settings::getPdfRendererPath() . '/mpdf.php')) {
-            // MPDF version 5.* needs this file to be included, later versions not
-            $this->includeFile = 'mpdf.php';
-        }
-        parent::__construct($phpWord);
-    }
-
-    /**
      * Gets the implementation of external PDF library that should be used.
      *
      * @return \Mpdf\Mpdf implementation
      */
     protected function createExternalWriterInstance()
     {
-        $mPdfClass = $this->getMPdfClassName();
-
         $options = [];
         if ($this->getFont()) {
             $options['default_font'] = $this->getFont();
@@ -63,7 +47,7 @@ class MPDF extends AbstractRenderer implements WriterInterface
 
         $options['tempDir'] = Settings::getPdfRendererOptions()['tempDir'] ?? sys_get_temp_dir() . '/mpdf';
 
-        return new $mPdfClass($options);
+        return new \Mpdf\Mpdf($options);
     }
 
     /**
@@ -106,31 +90,28 @@ class MPDF extends AbstractRenderer implements WriterInterface
             $pdf->WriteHTML(substr($html, 0, $bodyLocation));
             $html = substr($html, $bodyLocation);
         }
-        foreach (explode("\n", $html) as $line) {
-            $pdf->WriteHTML("$line\n");
+        $pcreBacktrackLimitString = ini_get('pcre.backtrack_limit');
+        $pcreBacktrackLimit = (int) $pcreBacktrackLimitString;
+        $origLimit = $pcreBacktrackLimit;
+
+        try {
+            foreach (explode("\n", $html) as $line) {
+                $lineLen = strlen($line);
+                if ($lineLen > $pcreBacktrackLimit) {
+                    $pcreBacktrackLimit = $lineLen + 1;
+                    ini_set('pcre.backtrack_limit', (string) $pcreBacktrackLimit);
+                }
+                $pdf->WriteHTML("$line\n");
+            }
+        } finally {
+            if ($pcreBacktrackLimit !== $origLimit && is_string($pcreBacktrackLimitString)) {
+                ini_set('pcre.backtrack_limit', $pcreBacktrackLimitString);
+            }
         }
 
         //  Write to file
         fwrite($fileHandle, $pdf->output($filename, 'S'));
 
         parent::restoreStateAfterSave($fileHandle);
-    }
-
-    /**
-     * Return classname of MPDF to instantiate.
-     *
-     * @codeCoverageIgnore
-     *
-     * @return string
-     */
-    private function getMPdfClassName()
-    {
-        if ($this->includeFile != null) {
-            // MPDF version 5.*
-            return '\mpdf';
-        }
-
-        // MPDF version > 6.*
-        return '\Mpdf\Mpdf';
     }
 }

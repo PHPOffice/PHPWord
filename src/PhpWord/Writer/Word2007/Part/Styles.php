@@ -60,12 +60,13 @@ class Styles extends AbstractPart
                 if ($styleName == 'Normal') {
                     continue;
                 }
+                $name = $style->getStyleName();
 
                 // Get style class and execute if the private method exists
                 $styleClass = substr(get_class($style), strrpos(get_class($style), '\\') + 1);
                 $method = "write{$styleClass}Style";
                 if (method_exists($this, $method)) {
-                    $this->$method($xmlWriter, $styleName, $style);
+                    $this->$method($xmlWriter, $styleName, $style, $name);
                 }
             }
         }
@@ -228,6 +229,11 @@ class Styles extends AbstractPart
         } elseif (null !== $paragraphStyle) {
             // if type is 'paragraph' it should have a styleId
             $xmlWriter->writeAttribute('w:styleId', $styleName);
+        } else {
+            $styleId = Style::alternateName($styleName);
+            if ($styleName !== $styleId) {
+                $xmlWriter->writeAttribute('w:styleId', $styleId);
+            }
         }
 
         // Style name
@@ -237,16 +243,17 @@ class Styles extends AbstractPart
 
         // Parent style
         if (null !== $paragraphStyle) {
-            if ($paragraphStyle->getStyleName() != null) {
+            if (!empty($paragraphStyle->getStyleName())) {
                 $xmlWriter->writeElementBlock('w:basedOn', 'w:val', $paragraphStyle->getStyleName());
             } elseif ($paragraphStyle->getBasedOn() != null) {
                 $xmlWriter->writeElementBlock('w:basedOn', 'w:val', $paragraphStyle->getBasedOn());
             }
         }
 
+        $temp = $paragraphStyle ?? new ParagraphStyle(); // bug in Phpstan 2.3.7
         // w:pPr
         if (null !== $paragraphStyle || null !== $outlineLevel) {
-            $styleWriter = new ParagraphStyleWriter($xmlWriter, $paragraphStyle ?? new ParagraphStyle());
+            $styleWriter = new ParagraphStyleWriter($xmlWriter, $temp);
             $styleWriter->setOutlineLevel($outlineLevel);
             $styleWriter->write();
         }
@@ -263,7 +270,7 @@ class Styles extends AbstractPart
      *
      * @param string $styleName
      */
-    private function writeParagraphStyle(XMLWriter $xmlWriter, $styleName, ParagraphStyle $style): void
+    private function writeParagraphStyle(XMLWriter $xmlWriter, $styleName, ParagraphStyle $style, string $name): void
     {
         $xmlWriter->startElement('w:style');
         $xmlWriter->writeAttribute('w:type', 'paragraph');
@@ -275,7 +282,7 @@ class Styles extends AbstractPart
 
         // Parent style
         $basedOn = $style->getBasedOn();
-        $xmlWriter->writeElementIf(null !== $basedOn, 'w:basedOn', 'w:val', $basedOn);
+        $xmlWriter->writeElementIf('' !== $basedOn, 'w:basedOn', 'w:val', $basedOn);
 
         // Next paragraph style
         $next = $style->getNext();
@@ -293,15 +300,17 @@ class Styles extends AbstractPart
      *
      * @param string $styleName
      */
-    private function writeTableStyle(XMLWriter $xmlWriter, $styleName, TableStyle $style): void
+    private function writeTableStyle(XMLWriter $xmlWriter, $styleName, TableStyle $style, string $name): void
     {
         $xmlWriter->startElement('w:style');
         $xmlWriter->writeAttribute('w:type', 'table');
         $xmlWriter->writeAttribute('w:customStyle', '1');
         $xmlWriter->writeAttribute('w:styleId', $styleName);
         $xmlWriter->startElement('w:name');
-        $xmlWriter->writeAttribute('w:val', $styleName);
+        $xmlWriter->writeAttribute('w:val', $name ?: $styleName);
         $xmlWriter->endElement();
+        $basedOn = $style->getBasedOn();
+        $xmlWriter->writeElementIf('' !== $basedOn, 'w:basedOn', 'w:val', $basedOn);
         $xmlWriter->startElement('w:uiPriority');
         $xmlWriter->writeAttribute('w:val', '99');
         $xmlWriter->endElement();
