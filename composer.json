@@ -144,6 +144,14 @@
         "audit": {
             "ignore": {
                 "PKSA-2q83-1815-s24b": "TCPDF 6 is only used in the tests, and TCPDF 7 requires PHP 8.2",
+                "PKSA-7dv8-vm1j-5q8t": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
+                "PKSA-bhsb-cczp-5nys": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
+                "PKSA-nxgs-rkrn-22zr": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
+                "PKSA-xf6q-n387-v9qt": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
+                "PKSA-544v-v37x-16cr": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
+                "PKSA-j9pz-585s-n1x9": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
+                "PKSA-c9ft-2xk7-hwc7": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
+                "PKSA-6wck-thwd-6py1": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
                 "PKSA-cnsr-z4mf-dxg5": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this",
                 "PKSA-hwqc-tm2g-7g35": "masterminds/html5, required by Dompdf, will not load on php7.2/3 without ignoring this"
             }
