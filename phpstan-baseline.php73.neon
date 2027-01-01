@@ -431,11 +431,6 @@ parameters:
 			path: src/PhpWord/Style/Font.php
 
 		-
-			message: "#^Method PhpOffice\\\\PhpWord\\\\Style\\\\Font\\:\\:setBgColor\\(\\) should return PhpOffice\\\\PhpWord\\\\Style\\\\Table but return statement is missing\\.$#"
-			count: 1
-			path: src/PhpWord/Style/Font.php
-
-		-
 			message: "#^Method PhpOffice\\\\PhpWord\\\\Style\\\\Font\\:\\:setDoubleStrikethrough\\(\\) should return PhpOffice\\\\PhpWord\\\\Style\\\\Font but returns PhpOffice\\\\PhpWord\\\\Style\\\\AbstractStyle\\.$#"
 			count: 1
 			path: src/PhpWord/Style/Font.php
